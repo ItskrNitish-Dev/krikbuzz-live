@@ -1,7 +1,162 @@
 generator client {
- provider = "prisma-client-js"
+  provider = "prisma-client-js"
 }
+
 datasource db {
- provider = "postgresql"
- url = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model commands {
+  uid      String    @db.Uuid
+  key      String
+  match    String?   @db.Uuid
+  action   String?
+  response Json?
+  created  DateTime? @default(now()) @db.Timestamptz(6)
+  matches  matches?  @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users    users     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([uid, key])
+}
+
+model deliveries {
+  match   String    @db.Uuid
+  seq     Int
+  ball    Json
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  matches matches   @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([match, seq])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model matches {
+  id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  a                      String       @db.Uuid
+  b                      String       @db.Uuid
+  venue                  String
+  scheduled              DateTime     @db.Timestamptz(6)
+  state                  Json
+  version                Int?         @default(0)
+  running                Boolean?     @default(false)
+  speed                  Int?         @default(1)
+  due                    DateTime?    @default(now()) @db.Timestamptz(6)
+  commands               commands[]
+  deliveries             deliveries[]
+  teams_matches_aToteams teams        @relation("matches_aToteams", fields: [a], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  teams_matches_bToteams teams        @relation("matches_bToteams", fields: [b], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  messages               messages[]
+  outbox                 outbox[]
+  questions              questions[]
+  saved                  saved[]
+}
+
+model messages {
+  id      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid     String?   @db.Uuid
+  match   String?   @db.Uuid
+  nonce   String?   @db.Uuid
+  body    String
+  hidden  Boolean?  @default(false)
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  matches matches?  @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users   users?    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([uid, nonce])
+  @@index([match, created(sort: Desc)], map: "room")
+}
+
+model news {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title     String    @unique
+  content   String
+  published Boolean?  @default(false)
+  created   DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model outbox {
+  id      BigInt   @id @default(autoincrement())
+  match   String?  @db.Uuid
+  version Int?
+  matches matches? @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([match, version])
+}
+
+model picks {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid       String?    @db.Uuid
+  question  String?    @db.Uuid
+  choice    String
+  questions questions? @relation(fields: [question], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users     users?     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  points    points?
+
+  @@unique([uid, question])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model points {
+  pick    String    @id @db.Uuid
+  delta   Int?
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  picks   picks     @relation(fields: [pick], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model questions {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  match    String?  @db.Uuid
+  innings  Int?
+  idx      Int?
+  baseline Int?
+  closes   DateTime @db.Timestamptz(6)
+  result   String?
+  picks    picks[]
+  matches  matches? @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([match, innings, idx])
+}
+
+model saved {
+  uid     String  @db.Uuid
+  match   String  @db.Uuid
+  kind    String
+  matches matches @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users   users   @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([uid, match, kind])
+}
+
+model sessions {
+  token   String    @id
+  uid     String?   @db.Uuid
+  family  String    @db.Uuid
+  expires DateTime? @default(dbgenerated("(now() + '7 days'::interval)")) @db.Timestamptz(6)
+  used    Boolean?  @default(false)
+  users   users?    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model teams {
+  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                     String    @unique
+  xi                       String[]
+  matches_matches_aToteams matches[] @relation("matches_aToteams")
+  matches_matches_bToteams matches[] @relation("matches_bToteams")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model users {
+  id       String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email    String     @unique
+  name     String
+  hash     String
+  role     String?    @default("FAN")
+  active   Boolean?   @default(true)
+  commands commands[]
+  messages messages[]
+  picks    picks[]
+  saved    saved[]
+  sessions sessions[]
 }
