@@ -60,3 +60,28 @@ test("authenticated dashboards", async ({ page }) => {
     await page.screenshot({ path: "test-results/fan-" + width + ".png" });
   }
 });
+test("two independent fans exchange a room message", async ({ browser }) => {
+  const tabs = await Promise.all([browser.newPage(), browser.newPage()]);
+  await Promise.all(
+    tabs.map(async (page, j) => {
+      await page.goto("http://localhost:5173/register");
+      await page.getByPlaceholder("Full name").fill("Fan " + j);
+      await page
+        .getByPlaceholder("Email")
+        .fill(crypto.randomUUID() + "@example.org");
+      await page
+        .getByPlaceholder("Password · 10+ characters")
+        .fill(crypto.randomUUID());
+      await page.getByText("Continue").click();
+      await expect(page.getByText("Saved matches")).toBeVisible();
+      await page.goto("http://localhost:5173/chat");
+      await page.locator("section nav a").first().click();
+      await expect(page.getByPlaceholder("Message")).toBeVisible();
+    }),
+  );
+  const body = "Over watch " + crypto.randomUUID();
+  await tabs[0].getByPlaceholder("Message").fill(body);
+  await tabs[0].getByText("Send", { exact: true }).click();
+  await expect(tabs[1].getByText(body, { exact: false })).toBeVisible();
+  await Promise.all(tabs.map((page) => page.close()));
+});
