@@ -114,4 +114,5 @@ api.put("/admin/matches/:id/:action", async (q, r) => {
       return response;
     }),
   );
+  q.app.emit("simulation:committed");
 });

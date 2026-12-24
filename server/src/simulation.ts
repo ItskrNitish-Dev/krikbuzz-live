@@ -1,4 +1,4 @@
-import { api, check, send, log } from "./app";
+import { app, api, check, send, log } from "./app";
 import { db, transaction } from "./db";
 import {
   applyDelivery,
@@ -17,8 +17,8 @@ type Command = {
   expectedVersion: number;
   speed?: number;
 };
-export function advance(id: string, cmd?: Command) {
-  return transaction(async (c) => {
+export async function advance(id: string, cmd?: Command) {
+  const result = await transaction(async (c) => {
     const m = (
       await c.query(
         "select *,due<=clock_timestamp() ready from matches where id=$1 for update",
@@ -166,6 +166,8 @@ export function advance(id: string, cmd?: Command) {
       );
     return response;
   });
+  if (cmd) app.emit("simulation:committed");
+  return result;
 }
 api.post("/admin/simulation/:id/:action", async (q, r) =>
   send(
