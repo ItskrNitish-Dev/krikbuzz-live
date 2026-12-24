@@ -54,6 +54,9 @@ test.skipIf(!process.env.TEST_DB)(
       };
       const results = await Promise.all([advance(id, cmd), advance(id, cmd)]);
       expect(results[0]).toEqual(results[1]);
+      await expect(advance(id, { ...cmd, expectedVersion: 1 })).rejects.toThrow(
+        "KEY_CONFLICT",
+      );
       const question = (
         await db.query("select id from questions where match=$1", [id])
       ).rows[0].id;
