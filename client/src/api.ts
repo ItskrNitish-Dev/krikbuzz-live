@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import axios from "axios";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
@@ -18,6 +19,8 @@ export const session = create<{
 }>(() => ({ ready: false, error: "" }));
 const http = axios.create({ baseURL: "/api/v1" });
 function accept(data: any) {
+  socket.auth = { token: data.accessToken };
+  socket.disconnect().connect();
   http.defaults.headers.common.Authorization = "Bearer " + data.accessToken;
   session.setState({ user: data.user, ready: true, error: "" });
 }
@@ -27,6 +30,12 @@ export function refresh() {
     .post("/auth/refresh")
     .then((r) => accept(r.data.data))
     .catch(() => {
+      delete http.defaults.headers.common.Authorization;
+      socket.auth = {};
+      socket.disconnect().connect();
+      cache.removeQueries({
+        predicate: (q) => /^\/(admin|me|chat)\//.test(String(q.queryKey[0])),
+      });
       session.setState({ ready: true, user: undefined });
     })
     .finally(() => (refreshing = undefined)));
@@ -53,6 +62,21 @@ http.interceptors.response.use(
   },
 );
 export function useData(path: string, interval = false) {
+  useEffect(() => {
+    const roomId = path.match(/^\/chat\/rooms\/([^/]+)/)?.[1];
+    if (!roomId) return;
+    const join = () => {
+      socket.emit("chat:join", { roomId }, () =>
+        cache.invalidateQueries({ queryKey: [path] }),
+      );
+    };
+    if (socket.connected) join();
+    socket.on("connect", join);
+    return () => {
+      socket.off("connect", join);
+      if (socket.connected) socket.emit("chat:leave", { roomId });
+    };
+  }, [path]);
   return useQuery({
     queryKey: [path],
     queryFn: async () => (await http.get(path)).data.data,
@@ -80,7 +104,14 @@ export async function act(url: string, data = {}, method = "POST") {
   }
 }
 const socket = io();
-socket.on("connect", () => cache.invalidateQueries());
+socket.on("connect", () =>
+  socket.emit("matches:subscribe", {}, () => cache.invalidateQueries()),
+);
+socket.on("user:session-revoked", () => void refresh());
+socket.on("connect_error", (e) => {
+  if (e.message === "AUTH_REQUIRED") void refresh();
+});
+
 const versions = new Map<string, number>();
 socket.on("match:updated", ({ matchId, version }) => {
   if ((versions.get(matchId) ?? -1) >= version) return;

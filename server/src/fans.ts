@@ -66,14 +66,14 @@ api.post("/chat/rooms/:id/messages", auth, async (q, r) => {
       [r.locals.user.id, z.uuid().parse(q.params.id), clientMessageId, body],
     );
   });
-  q.app.get("socket")?.emit("chat:invalidate");
+  await invalidate(q);
   send(r, true, 201);
 });
 api.delete("/admin/messages/:id", async (q, r) => {
   await db.query("update messages set hidden=true where id=$1", [
     z.uuid().parse(q.params.id),
   ]);
-  q.app.get("socket")?.emit("chat:invalidate");
+  await invalidate(q);
   send(r, true);
 });
 api.get("/admin/users", async (_, r) =>
@@ -110,7 +110,7 @@ api.post("/chat/messages/:id/reactions", auth, async (q, r) => {
     "insert into reactions(message,uid,emoji) select id,$2,$3 from messages where id=$1 and not hidden on conflict do nothing",
     [z.uuid().parse(q.params.id), r.locals.user.id, emoji],
   );
-  q.app.get("socket")?.emit("chat:invalidate");
+  await invalidate(q);
   send(r, true);
 });
 api.delete("/chat/messages/:id/reactions/:emoji", auth, async (q, r) => {
@@ -118,7 +118,7 @@ api.delete("/chat/messages/:id/reactions/:emoji", auth, async (q, r) => {
     "delete from reactions where message=$1 and uid=$2 and emoji=$3",
     [z.uuid().parse(q.params.id), r.locals.user.id, q.params.emoji],
   );
-  q.app.get("socket")?.emit("chat:invalidate");
+  await invalidate(q);
   send(r, true);
 });
 api.post("/chat/messages/:id/reports", auth, async (q, r) => {
@@ -156,7 +156,7 @@ api.post("/admin/moderation/:id/resolve", async (q, r) => {
         report.rows[0].message,
       ]);
   });
-  q.app.get("socket")?.emit("chat:invalidate");
+  await invalidate(q);
   send(r, true);
 });
 api.post(["/admin/users/:id/mute", "/admin/users/:id/unmute"], async (q, r) => {
@@ -170,3 +170,19 @@ api.post(["/admin/users/:id/mute", "/admin/users/:id/unmute"], async (q, r) => {
   check(row.rowCount, 404, "NOT_FOUND");
   send(r, true);
 });
+
+async function invalidate(q: import("express").Request) {
+  const io = q.app.get("socket");
+  if (!io) return;
+  const roomId = q.path.includes("/rooms/")
+    ? q.params.id
+    : (
+        await db.query(
+          q.path.includes("/moderation/")
+            ? "select match from messages join reports on message=messages.id where reports.id=$1"
+            : "select match from messages where id=$1",
+          [q.params.id],
+        )
+      ).rows[0]?.match;
+  if (roomId) io.to("chat:" + roomId).emit("chat:invalidate");
+}
