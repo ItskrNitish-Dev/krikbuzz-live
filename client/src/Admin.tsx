@@ -1,3 +1,4 @@
+import { Catalog, Setup } from "./Setup";
 import React from "react";
 import { Link } from "react-router-dom";
 import { act, useData } from "./api";
@@ -12,6 +13,8 @@ export function Admin({
   matches: any[];
   id?: string;
 }) {
+  const series = useData("/series").data,
+    venues = useData("/venues").data;
   const teams = useData("/teams").data;
   const data = useData(
     [
@@ -25,7 +28,7 @@ export function Admin({
       ? "/admin/" + page
       : "",
   ).data;
-  const list = matches.filter((m) => !id || m.id === id);
+  const list = matches.filter((m) => !id || id === "create" || m.id === id);
   return (
     <>
       <nav>
@@ -34,6 +37,9 @@ export function Admin({
           "matches",
           "simulation",
           "teams",
+          "players",
+          "venues",
+          "series",
           "users",
           "news",
           "moderation",
@@ -49,6 +55,9 @@ export function Admin({
       </nav>
       <section>
         <h2>Operations · {page}</h2>
+        {["players", "venues", "series"].includes(page) && (
+          <Catalog key={page} kind={page} />
+        )}
         {page === "dashboard" && (
           <p>
             {matches.length} matches · {matches.filter((m) => m.running).length}{" "}
@@ -70,6 +79,9 @@ export function Admin({
                       ...d,
                       scheduled: new Date(d.scheduled).toISOString(),
                       first: d[d.toss],
+                      seriesId: d.seriesId || undefined,
+                      venueId: venues?.find((v: any) => v.name === d.venue)?.id,
+                      oversPerInnings: Number(d.oversPerInnings) || undefined,
                     }
                   : page === "teams"
                     ? { name: d.name, xi: d.xi.split("\n") }
@@ -103,7 +115,32 @@ export function Admin({
                   <option>ODI</option>
                   <option>TEST</option>
                 </select>
-                <input required name="venue" placeholder="Venue" />
+                <select name="seriesId">
+                  <option value="">Standalone</option>
+                  {series?.map((s: any) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} · {s.format}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  name="oversPerInnings"
+                  type="number"
+                  min="1"
+                  max="50"
+                  placeholder="Shortened overs (optional)"
+                />
+                <input
+                  required
+                  name="venue"
+                  list="grounds"
+                  placeholder="Venue"
+                />
+                <datalist id="grounds">
+                  {venues?.map((v: any) => (
+                    <option key={v.id}>{v.name}</option>
+                  ))}
+                </datalist>
                 <input required name="scheduled" type="datetime-local" />
               </>
             ) : page === "teams" ? (
@@ -235,6 +272,7 @@ export function Admin({
             return (
               <article key={m.id}>
                 <Card m={m} />
+                {status === "UPCOMING" && <Setup m={m} />}
                 {m.interrupted && (
                   <p role="alert">
                     Paused after five delivery failures. Check the database
