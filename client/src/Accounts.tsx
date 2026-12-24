@@ -119,7 +119,8 @@ export function Fan({ page, matches }: { page: string; matches: any[] }) {
                 <h3>My predictions</h3>
                 <Table
                   rows={picks?.map((x: any) => ({
-                    over: x.idx + 1,
+                    question:
+                      x.kind === "OVER" ? "Over " + (x.idx + 1) : x.kind,
                     choice: x.choice,
                     result: x.result,
                     points: x.points,

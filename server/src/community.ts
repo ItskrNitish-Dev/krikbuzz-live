@@ -122,7 +122,7 @@ api.get("/admin/predictions", async (_, r) =>
     r,
     (
       await db.query(
-        "select q.id,m.venue,q.innings,q.idx+1 as over_number,q.closes,q.result,count(p.id) picks from questions q join matches m on m.id=q.match left join picks p on p.question=q.id group by q.id,m.venue order by q.closes desc limit 100",
+        "select q.id,q.kind,m.venue,q.innings,q.idx+1 as over_number,q.closes,q.result,count(p.id) picks from questions q join matches m on m.id=q.match left join picks p on p.question=q.id group by q.id,m.venue order by q.closes desc limit 100",
       )
     ).rows,
   ),
@@ -158,4 +158,21 @@ api.get("/search", async (q, r) => {
       )
     ).rows,
   );
+});
+
+import { env } from "./db";
+api.get("/admin/settings", async (_, r) =>
+  send(r, {
+    seconds:
+      (await db.query("select window_seconds from settings where id=1")).rows[0]
+        ?.window_seconds ?? env.WINDOW_SECONDS,
+  }),
+);
+api.patch("/admin/settings", async (q, r) => {
+  const seconds = z.number().int().min(5).max(120).parse(q.body.seconds);
+  await db.query(
+    "insert into settings(id,window_seconds) values(1,$1) on conflict(id) do update set window_seconds=excluded.window_seconds,changed=now()",
+    [seconds],
+  );
+  send(r, { seconds });
 });

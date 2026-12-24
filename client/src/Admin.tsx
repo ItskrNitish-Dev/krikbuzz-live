@@ -22,6 +22,7 @@ export function Admin({
       "moderation",
       "analytics",
       "predictions",
+      "settings",
       "activity-logs",
       "news",
     ].includes(page)
@@ -46,6 +47,7 @@ export function Admin({
           "analytics",
           "leaderboard",
           "predictions",
+          "settings",
           "activity-logs",
         ].map((k) => (
           <Link key={k} to={"/admin/" + k}>
@@ -163,9 +165,94 @@ export function Admin({
           </form>
         )}
         {page === "leaderboard" && <Board />}
-        {(page === "analytics" || page === "predictions") && (
-          <Table rows={data} />
+        {page === "settings" && data && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (
+                await act(
+                  "/admin/settings",
+                  {
+                    seconds: Number(
+                      new FormData(e.currentTarget).get("seconds"),
+                    ),
+                  },
+                  "PATCH",
+                )
+              )
+                alert("Window saved");
+            }}
+          >
+            <label>
+              Prediction window in seconds{" "}
+              <input
+                required
+                name="seconds"
+                type="number"
+                min="5"
+                max="120"
+                defaultValue={data.seconds}
+              />
+            </label>
+            <button>Save for future overs</button>
+          </form>
         )}
+        {page === "predictions" && (
+          <>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const fields = Object.fromEntries(
+                  new FormData(e.currentTarget),
+                );
+                await act("/admin/predictions", {
+                  ...fields,
+                  closesAt: new Date(String(fields.closesAt)).toISOString(),
+                });
+              }}
+            >
+              <select required name="matchId">
+                {matches
+                  .filter((m) => m.state.status === "UPCOMING")
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.home.name} v {m.away.name}
+                    </option>
+                  ))}
+              </select>
+              <select name="type">
+                <option value="WINNER">Match winner</option>
+                <option value="FINAL_SCORE">Last innings total</option>
+              </select>
+              <label>
+                Close before play{" "}
+                <input required type="datetime-local" name="closesAt" />
+              </label>
+              <button>Open prediction</button>
+            </form>
+            {data?.map((q: any) => (
+              <article key={q.id}>
+                {q.venue} ·{" "}
+                {q.kind === "OVER" ? "Over " + q.over_number : q.kind} ·{" "}
+                {q.picks} picks · {new Date(q.closes).toLocaleString()}{" "}
+                {q.result || (
+                  <button
+                    onClick={() => {
+                      const reason = prompt("Reason for cancellation");
+                      if (reason)
+                        void act("/admin/predictions/" + q.id + "/cancel", {
+                          reason,
+                        });
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </article>
+            ))}
+          </>
+        )}
+        {page === "analytics" && <Table rows={data} />}
         {page === "moderation" &&
           (data?.length ? (
             data.map((x: any) => (

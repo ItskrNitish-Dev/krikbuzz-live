@@ -19,17 +19,25 @@ function Prediction({ question: q }: { question: any }) {
     <section>
       {q ? (
         <>
-          <h2>Over {q.idx + 1} • How many runs?</h2>
+          <h2>
+            {q.kind === "WINNER"
+              ? "Who will win?"
+              : q.kind === "FINAL_SCORE"
+                ? "Last innings total"
+                : "Over " + (q.idx + 1) + " • How many runs?"}
+          </h2>
           <p>
-            Including extras · +10 virtual points ·{" "}
-            {seconds ? seconds + "s left" : "Locked"}
+            {q.kind === "WINNER" ? "Match result" : "Including extras"} · +10
+            virtual points · {seconds ? seconds + "s left" : "Locked"}
           </p>
-          {!user ? (
+          {q.result ? (
+            <p>Result · {q.result}</p>
+          ) : !user ? (
             <Link to="/login">Sign in to predict</Link>
           ) : pick ? (
             "Your call · " + pick.choice
           ) : (
-            choices.map((optionId) => (
+            (q.options ?? choices).map((optionId: string) => (
               <button
                 key={optionId}
                 disabled={!seconds}
@@ -143,7 +151,19 @@ export function Match({ id, view }: { id: string; view: string }) {
             ))}
           </section>
         ))}
-      {view === "prediction" && <Prediction question={m.question} />}
+      {view === "prediction" && (
+        <>
+          <p>
+            Home · {m.home.name} / Away · {m.away.name}
+          </p>
+          {(m.question || !m.specials?.length) && (
+            <Prediction question={m.question} />
+          )}
+          {m.specials?.map((q: any) => (
+            <Prediction key={q.id} question={q} />
+          ))}
+        </>
+      )}
       {view === "scorecard" &&
         m.scorecard.map((s: any, j: number) => (
           <section key={j}>

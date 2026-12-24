@@ -71,8 +71,7 @@ export function Board() {
       {data?.length ? (
         data.map((u: any, j: number) => (
           <p className="row" key={u.id}>
-            {j + 1}. {u.name}
-            <b>{u.points} pts</b>
+            {j + 1}. {u.name} · {u.accuracy}%<b>{u.points} pts</b>
           </p>
         ))
       ) : (
