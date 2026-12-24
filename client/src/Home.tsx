@@ -6,7 +6,12 @@ export function Card({ m }: { m: any }) {
   return (
     <Link className="card" to={"/matches/" + m.id + "/live"}>
       <small className={m.state.status}>
-        {m.state.status.replace("_", " ")} • {m.state.format} · {m.venue}
+        {m.state.status.replace("_", " ")} • {m.state.format}{" "}
+        {m.state.format !== "TEST" &&
+        m.state.limit !== (m.state.format === "ODI" ? 300 : 120)
+          ? m.state.limit / 6 + " overs"
+          : ""}{" "}
+        · {m.venue}
       </small>
       {[m.home, m.away].map((t) => {
         const i = m.innings.filter((x: any) => x.team === t.id).at(-1);

@@ -21,19 +21,46 @@ api.post("/admin/teams", async (q, r) => {
   );
 });
 api.post("/admin/matches", async (q, r) => {
-  const { a, b, venue, scheduled, format, first } = fixture.parse(q.body);
+  const input = fixture.parse(q.body);
+  const { a, b, venue, scheduled, format, first, venueId, seriesId } = input;
+  if (seriesId)
+    check(
+      (
+        await db.query(
+          "select 1 from series where id=$1 and format=$2 and $3::timestamptz::date between starts and ends",
+          [seriesId, format, scheduled],
+        )
+      ).rowCount,
+      422,
+      "INVALID_SERIES",
+    );
+  if (venueId)
+    check(
+      (
+        await db.query("select 1 from venues where id=$1 and name=$2", [
+          venueId,
+          venue,
+        ])
+      ).rowCount,
+      422,
+      "INVALID_VENUE",
+    );
   const state = initial(
     first,
     first === a ? b : a,
     format,
     crypto.getRandomValues(new Uint32Array(1))[0],
   );
+  if (input.oversPerInnings) state.limit = input.oversPerInnings * 6;
+  Object.assign(state, {
+    toss: { winner: input.winner ?? first, decision: input.decision ?? "BAT" },
+  });
   send(
     r,
     (
       await db.query(
-        "insert into matches(a,b,venue,scheduled,state) values($1,$2,$3,$4,$5) returning id",
-        [a, b, venue, scheduled, state],
+        "insert into matches(a,b,venue,scheduled,state,series_id,venue_id) values($1,$2,$3,$4,$5,$6,$7) returning id",
+        [a, b, venue, scheduled, state, seriesId, venueId],
       )
     ).rows[0],
     201,

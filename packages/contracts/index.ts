@@ -23,8 +23,40 @@ export const fixture = z
     scheduled: z.iso.datetime(),
     format: z.enum(["T20", "ODI", "TEST"]),
     first: z.uuid(),
+    winner: z.uuid().optional(),
+    decision: z.enum(["BAT", "BOWL"]).optional(),
+    seriesId: z.uuid().optional(),
+    venueId: z.uuid().optional(),
+    oversPerInnings: z.number().int().min(1).optional(),
   })
-  .refine((v) => v.a !== v.b && [v.a, v.b].includes(v.first));
+  .refine(
+    (v) =>
+      v.a !== v.b &&
+      [v.a, v.b].includes(v.first) &&
+      (!v.oversPerInnings ||
+        (v.format !== "TEST" &&
+          v.oversPerInnings <= (v.format === "ODI" ? 50 : 20))) &&
+      ((!v.winner && !v.decision) ||
+        (!!v.winner &&
+          !!v.decision &&
+          [v.a, v.b].includes(v.winner) &&
+          (v.winner === v.first) === (v.decision === "BAT"))),
+  );
+export const playingXI = z
+  .object({
+    teamId: z.uuid(),
+    battingOrder: z
+      .array(z.uuid())
+      .length(11)
+      .refine((ids) => new Set(ids).size === 11),
+    captainId: z.uuid(),
+    keeperId: z.uuid(),
+  })
+  .refine(
+    (x) =>
+      x.battingOrder.includes(x.captainId) &&
+      x.battingOrder.includes(x.keeperId),
+  );
 export const choices = ["0–5", "6–9", "10+"] as const;
 export const command = z.object({
   expectedVersion: z.number().int().nonnegative(),

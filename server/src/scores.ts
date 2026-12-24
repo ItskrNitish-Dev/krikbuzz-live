@@ -10,13 +10,21 @@ import {
   type State,
 } from "./domain/cricket/engine";
 const query =
-  "select m.id,m.version,m.venue,m.scheduled,m.running,m.failures>=5 as interrupted,m.speed,m.state-'seed' as state,to_jsonb(a.*) as home,to_jsonb(b.*) as away from matches m join teams a on m.a=a.id join teams b on m.b=b.id";
+  "select m.id,m.series_id,m.venue_id,m.version,m.venue,m.scheduled,m.running,m.failures>=5 as interrupted,m.speed,m.state-'seed' as state,to_jsonb(a.*) as home,to_jsonb(b.*) as away from matches m join teams a on m.a=a.id join teams b on m.b=b.id";
 export function summarize(m: any) {
   const s: State = m.state,
     i = s.innings.at(-1)!,
     left = remaining(s);
   const target = chase(s);
   const need = target ? Math.max(0, target - i.runs) : null;
+  for (const t of [m.home, m.away]) {
+    const squad = m.state.squads?.find((x: any) => x.teamId === t.id);
+    if (squad) {
+      t.xi = squad.names;
+      t.captain = squad.captain;
+      t.keeper = squad.keeper;
+    }
+  }
   return {
     ...m,
     isSimulated: true,
@@ -55,6 +63,7 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
   const id = z.uuid().parse(q.params.id);
   const m = (await db.query(query + " where m.id=$1", [id])).rows[0];
   check(m, 404, "NOT_FOUND");
+  const snapshot = summarize(m);
   const balls = (
     await db.query(
       "select seq,ball,created from deliveries where match=$1 and seq<=$2 order by seq desc",
@@ -68,7 +77,7 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
     )
   ).rows[0];
   send(r, {
-    ...summarize(m),
+    ...snapshot,
     balls,
     question,
     scorecard: m.state.innings.map((i: any, n: number) => {
