@@ -4,7 +4,7 @@ import { db } from "./db";
 import { name } from "../../packages/contracts";
 import { z } from "zod";
 
-const resources = {
+export const resources = {
   venues: z.object({
     name,
     city: name,

@@ -14,7 +14,9 @@
     "seed": "tsx server/prisma/seed.ts",
     "dev": "vite client",
     "db": "prisma migrate deploy --schema server/prisma/schema.prisma",
-    "lint": "eslint client server tests packages scripts"
+    "lint": "eslint client server tests packages scripts",
+    "contracts": "node --import tsx scripts/openapi.ts",
+    "contracts:check": "npm run contracts -- --check"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
