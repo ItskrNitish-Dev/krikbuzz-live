@@ -89,6 +89,27 @@ test.skipIf(!process.env.TEST_DB)(
           .expect(status);
         if (status === 200) expect(row.body.data.version).toBe(++version);
       }
+      for (const [type, optionId] of [
+        ["WINNER", "Away"],
+        ["FINAL_SCORE", "Under 150"],
+      ]) {
+        const question = (
+          await api
+            .post(p + "/admin/predictions")
+            .set(headers)
+            .send({
+              type,
+              matchId: id,
+              closesAt: new Date(Date.now() + 120000).toISOString(),
+            })
+            .expect(201)
+        ).body.data;
+        await api
+          .post(p + "/predictions/" + question.id + "/submissions")
+          .set(headers)
+          .send({ optionId })
+          .expect(201);
+      }
       await command("start");
       for (let j = 0; j < 3; j++) {
         await command("declare");
@@ -118,11 +139,40 @@ test.skipIf(!process.env.TEST_DB)(
             ).rows[0].n,
           ).toBe(version);
           await command("resume", 409);
+          const leaderboard = (
+            await api.get(p + "/leaderboard?matchId=" + id).expect(200)
+          ).body.data;
+          expect(leaderboard[0]).toMatchObject({
+            id: data.user.id,
+            correct: 2,
+            points: 20,
+          });
+          const inbox = (
+            await api
+              .get(p + "/me/notifications")
+              .set(headers)
+              .expect(200)
+          ).body.data;
+          expect(inbox).toHaveLength(2);
+          const commentary = (
+            await api
+              .get(p + "/matches/" + id + "/commentary?limit=1")
+              .expect(200)
+          ).body.data;
+          expect(commentary.balls).toHaveLength(1);
+          await api
+            .get(p + "/matches/" + id + "/commentary?limit=101")
+            .expect(422);
           return;
         }
       }
       throw Error("chase did not finish");
     } finally {
+      await db.query(
+        "delete from points where pick in (select id from picks where uid=$1)",
+        [data.user.id],
+      );
+      await db.query("delete from picks where uid=$1", [data.user.id]);
       for (const table of ["questions", "commands", "deliveries", "outbox"])
         await db.query("delete from " + table + " where match=$1", [id]);
       await db.query("delete from matches where id=$1", [id]);
