@@ -88,3 +88,68 @@ test("two independent fans exchange a room message", async ({ browser }) => {
   await expect(tabs[1].getByText(body, { exact: false })).toBeVisible();
   await Promise.all(tabs.map((page) => page.close()));
 });
+test("account settings, favourite players, global search and access controls", async ({
+  page,
+}) => {
+  await page.goto("/register");
+  await page.getByPlaceholder("Full name").fill("Fan Verification");
+  await page
+    .getByPlaceholder("Email")
+    .fill(crypto.randomUUID() + "@example.org");
+  await page
+    .getByPlaceholder("Password · 10+ characters")
+    .fill(crypto.randomUUID());
+  await page.getByText("Continue").click();
+  await expect(page.getByText("Saved matches")).toBeVisible();
+  await page.goto("/players");
+  await page.getByRole("button", { name: "Add favourite" }).first().click();
+  await expect(page.getByText("Remove favourite")).toBeVisible();
+  await page.goto("/fan/favourite-players");
+  await expect(page.getByText("Remove favourite")).toBeVisible();
+  await page.goto("/fan/settings");
+  await page.getByPlaceholder("About me").fill("Following the series");
+  await page.getByText("Save settings").click();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByPlaceholder("About me")).toHaveValue(
+    "Following the series",
+  );
+  await page.goto("/admin/settings");
+  await expect(page.getByText(/Administrator access required/)).toBeVisible();
+  await page.goto("/search");
+  await page.getByRole("searchbox").fill("Mumbai Waves");
+  await expect(
+    page.getByRole("link", { name: "Mumbai Waves", exact: true }),
+  ).toBeVisible();
+});
+test("admin tools open and fixture setup loads valid squad options", async ({
+  page,
+}) => {
+  test.skip(!process.env.ADMIN_EMAIL);
+  await page.goto("/login");
+  await page.getByPlaceholder("Email").fill(process.env.ADMIN_EMAIL!);
+  await page
+    .getByPlaceholder("Password · 10+ characters")
+    .fill(process.env.ADMIN_PASSWORD!);
+  await page.getByText("Continue").click();
+  await expect(page.getByText("Operations · dashboard")).toBeVisible();
+  for (const pageName of [
+    "players",
+    "venues",
+    "series",
+    "settings",
+    "moderation",
+    "analytics",
+    "news",
+    "predictions",
+    "users",
+    "matches",
+  ]) {
+    await page.locator("nav").getByText(pageName, { exact: true }).click();
+    await expect(page.getByText("Operations · " + pageName)).toBeVisible();
+  }
+  await page.locator("summary").first().click();
+  await expect(
+    page.getByRole("button", { name: "Save playing XIs" }).first(),
+  ).toBeEnabled();
+});
