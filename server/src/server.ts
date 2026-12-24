@@ -1,3 +1,4 @@
+import "./setup";
 import "./management";
 import "./community";
 import "./fans";

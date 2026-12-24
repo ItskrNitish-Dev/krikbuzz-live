@@ -136,7 +136,8 @@ export function Match({ id, view }: { id: string; view: string }) {
             {t.xi.map((x: string, k: number) => (
               <p key={x}>
                 {k + 1}. {x}
-                {k === 0 ? " (C)" : k === 1 ? " (WK)" : ""}
+                {(k === (t.captain ?? 0) ? " (C)" : "") +
+                  (k === (t.keeper ?? 1) ? " (WK)" : "")}
               </p>
             ))}
           </section>
