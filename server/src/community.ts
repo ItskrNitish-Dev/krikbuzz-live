@@ -102,3 +102,60 @@ api.post("/me/notifications/read-all", auth, async (_, r) => {
   );
   send(r, true);
 });
+api.get(["/admin/dashboard", "/admin/analytics"], async (_, r) =>
+  send(
+    r,
+    (
+      await db.query(`
+select (select count(*) from users where active) accounts,
+(select count(*) from matches where running) running,
+(select count(*) from deliveries) deliveries,
+(select count(*) from messages where not hidden) messages,
+(select count(*) from reports where action is null) reports,
+(select count(*) from picks) predictions,
+(select coalesce(sum(delta),0) from points) points`)
+    ).rows,
+  ),
+);
+api.get("/admin/predictions", async (_, r) =>
+  send(
+    r,
+    (
+      await db.query(
+        "select q.id,m.venue,q.innings,q.idx+1 as over_number,q.closes,q.result,count(p.id) picks from questions q join matches m on m.id=q.match left join picks p on p.question=q.id group by q.id,m.venue order by q.closes desc limit 100",
+      )
+    ).rows,
+  ),
+);
+api.get("/admin/leaderboard/:id/ledger", async (q, r) =>
+  send(
+    r,
+    (
+      await db.query(
+        "select l.created,q.match,q.innings,q.idx+1 as over_number,p.choice,l.delta from points l join picks p on p.id=l.pick join questions q on p.question=q.id where p.uid=$1 order by l.created desc",
+        [z.uuid().parse(q.params.id)],
+      )
+    ).rows,
+  ),
+);
+api.get("/news/:id", async (q, r) => {
+  const article = (
+    await db.query("select * from news where published and id=$1", [
+      z.uuid().parse(q.params.id),
+    ])
+  ).rows[0];
+  check(article, 404, "NOT_FOUND");
+  send(r, article);
+});
+api.get("/search", async (q, r) => {
+  const query = z.string().trim().min(1).max(80).parse(q.query.q);
+  send(
+    r,
+    (
+      await db.query(
+        `select * from (select id,name,'teams' kind from teams union all select id,name,'players' from players union all select id,title,'news' from news where published union all select m.id,a.name||' v '||b.name||' · '||venue,'matches' from matches m join teams a on a.id=m.a join teams b on b.id=m.b) results where strpos(lower(name),lower($1))>0 order by name,id limit 50`,
+        [query],
+      )
+    ).rows,
+  );
+});

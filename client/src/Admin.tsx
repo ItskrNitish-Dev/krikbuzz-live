@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { act, useData } from "./api";
 import { Table } from "./Match";
-import { Card } from "./Home";
+import { Board, Card } from "./Home";
 export function Admin({
   page,
   matches,
@@ -14,7 +14,16 @@ export function Admin({
 }) {
   const teams = useData("/teams").data;
   const data = useData(
-    ["users", "activity-logs", "news"].includes(page) ? "/admin/" + page : "",
+    [
+      "users",
+      "moderation",
+      "analytics",
+      "predictions",
+      "activity-logs",
+      "news",
+    ].includes(page)
+      ? "/admin/" + page
+      : "",
   ).data;
   const list = matches.filter((m) => !id || m.id === id);
   return (
@@ -27,6 +36,10 @@ export function Admin({
           "teams",
           "users",
           "news",
+          "moderation",
+          "analytics",
+          "leaderboard",
+          "predictions",
           "activity-logs",
         ].map((k) => (
           <Link key={k} to={"/admin/" + k}>
@@ -111,10 +124,53 @@ export function Admin({
             <button>Create</button>
           </form>
         )}
+        {page === "leaderboard" && <Board />}
+        {(page === "analytics" || page === "predictions") && (
+          <Table rows={data} />
+        )}
+        {page === "moderation" &&
+          (data?.length ? (
+            data.map((x: any) => (
+              <article key={x.id}>
+                <strong>{x.name}</strong> {x.body}
+                <p>Report · {x.reason}</p>
+                {x.action ||
+                  ["hide", "dismiss"].map((action) => (
+                    <button
+                      key={action}
+                      onClick={() =>
+                        act("/admin/moderation/" + x.id + "/resolve", {
+                          action,
+                        })
+                      }
+                    >
+                      {action}
+                    </button>
+                  ))}
+              </article>
+            ))
+          ) : (
+            <p>No reports</p>
+          ))}
         {page === "users" &&
           data?.map((u: any) => (
             <p key={u.id}>
               {u.name} · {u.role}{" "}
+              {u.role === "FAN" && (
+                <button
+                  onClick={() =>
+                    act(
+                      "/admin/users/" +
+                        u.id +
+                        "/" +
+                        (u.muted ? "unmute" : "mute"),
+                      { durationSeconds: 3600 },
+                    )
+                  }
+                >
+                  {u.muted ? "Unmute" : "Mute for 1 hour"}
+                </button>
+              )}{" "}
               {u.role === "FAN" && (
                 <button
                   onClick={() =>

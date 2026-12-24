@@ -168,6 +168,34 @@ export function Chat({ id, matches }: { id?: string; matches: any[] }) {
       {data?.map((x: any) => (
         <p key={x.id}>
           <b>{x.name}</b> {x.body}{" "}
+          <button
+            aria-label="Applaud"
+            aria-pressed={x.liked}
+            onClick={() =>
+              act(
+                "/chat/messages/" +
+                  x.id +
+                  "/reactions" +
+                  (x.liked ? "/👏" : ""),
+                { emoji: "👏" },
+                x.liked ? "DELETE" : "POST",
+              )
+            }
+          >
+            👏 {x.likes}
+          </button>
+          <button
+            onClick={async () => {
+              const reason = prompt("Why are you reporting this message?");
+              if (
+                reason &&
+                (await act("/chat/messages/" + x.id + "/reports", { reason }))
+              )
+                alert("Report submitted");
+            }}
+          >
+            Report
+          </button>
           {admin && (
             <button
               onClick={() => act("/admin/messages/" + x.id, {}, "DELETE")}
