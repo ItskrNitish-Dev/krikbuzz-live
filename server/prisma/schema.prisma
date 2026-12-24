@@ -14,6 +14,7 @@ model commands {
   action   String?
   response Json?
   created  DateTime? @default(now()) @db.Timestamptz(6)
+  payload  Json?
   matches  matches?  @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users    users     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -32,36 +33,42 @@ model deliveries {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model matches {
-  id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  a                      String       @db.Uuid
-  b                      String       @db.Uuid
+  id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  a                      String          @db.Uuid
+  b                      String          @db.Uuid
   venue                  String
-  scheduled              DateTime     @db.Timestamptz(6)
+  scheduled              DateTime        @db.Timestamptz(6)
   state                  Json
-  version                Int?         @default(0)
-  running                Boolean?     @default(false)
-  speed                  Int?         @default(1)
-  due                    DateTime?    @default(now()) @db.Timestamptz(6)
+  version                Int?            @default(0)
+  running                Boolean?        @default(false)
+  speed                  Int?            @default(1)
+  due                    DateTime?       @default(now()) @db.Timestamptz(6)
+  failures               Int             @default(0)
   commands               commands[]
   deliveries             deliveries[]
-  teams_matches_aToteams teams        @relation("matches_aToteams", fields: [a], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  teams_matches_bToteams teams        @relation("matches_bToteams", fields: [b], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  teams_matches_aToteams teams           @relation("matches_aToteams", fields: [a], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  teams_matches_bToteams teams           @relation("matches_bToteams", fields: [b], references: [id], onDelete: NoAction, onUpdate: NoAction)
   messages               messages[]
+  notifications          notifications[]
   outbox                 outbox[]
   questions              questions[]
   saved                  saved[]
+
+  @@index([scheduled], map: "fixtures")
 }
 
 model messages {
-  id      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  uid     String?   @db.Uuid
-  match   String?   @db.Uuid
-  nonce   String?   @db.Uuid
-  body    String
-  hidden  Boolean?  @default(false)
-  created DateTime? @default(now()) @db.Timestamptz(6)
-  matches matches?  @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users   users?    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid       String?     @db.Uuid
+  match     String?     @db.Uuid
+  nonce     String?     @db.Uuid
+  body      String
+  hidden    Boolean?    @default(false)
+  created   DateTime?   @default(now()) @db.Timestamptz(6)
+  matches   matches?    @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users     users?      @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reactions reactions[]
+  reports   reports[]
 
   @@unique([uid, nonce])
   @@index([match, created(sort: Desc)], map: "room")
@@ -94,6 +101,7 @@ model picks {
   points    points?
 
   @@unique([uid, question])
+  @@index([uid], map: "submissions_by_user")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -135,28 +143,118 @@ model sessions {
   expires DateTime? @default(dbgenerated("(now() + '7 days'::interval)")) @db.Timestamptz(6)
   used    Boolean?  @default(false)
   users   users?    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([uid, family], map: "sessions_user")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model teams {
-  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name                     String    @unique
+  id                       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                     String           @unique
   xi                       String[]
-  matches_matches_aToteams matches[] @relation("matches_aToteams")
-  matches_matches_bToteams matches[] @relation("matches_bToteams")
+  favorite_teams           favorite_teams[]
+  matches_matches_aToteams matches[]        @relation("matches_aToteams")
+  matches_matches_bToteams matches[]        @relation("matches_bToteams")
+  players                  players[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model users {
-  id       String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email    String     @unique
-  name     String
-  hash     String
-  role     String?    @default("FAN")
-  active   Boolean?   @default(true)
-  commands commands[]
-  messages messages[]
-  picks    picks[]
-  saved    saved[]
-  sessions sessions[]
+  id                              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                           String             @unique
+  name                            String
+  hash                            String
+  role                            String?            @default("FAN")
+  active                          Boolean?           @default(true)
+  muted_until                     DateTime?          @db.Timestamptz(6)
+  theme                           String?            @default("light")
+  alerts                          Boolean            @default(true)
+  bio                             String?            @default("")
+  commands                        commands[]
+  favorite_players                favorite_players[]
+  favorite_teams                  favorite_teams[]
+  messages                        messages[]
+  notifications                   notifications[]
+  picks                           picks[]
+  reactions                       reactions[]
+  reports_reports_reporterTousers reports[]          @relation("reports_reporterTousers")
+  reports_reports_reviewerTousers reports[]          @relation("reports_reviewerTousers")
+  resets                          resets?
+  saved                           saved[]
+  sessions                        sessions[]
+}
+
+model favorite_players {
+  uid     String  @db.Uuid
+  player  String  @db.Uuid
+  players players @relation(fields: [player], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users   users   @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([uid, player])
+}
+
+model favorite_teams {
+  uid   String @db.Uuid
+  team  String @db.Uuid
+  teams teams  @relation(fields: [team], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users users  @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([uid, team])
+}
+
+model notifications {
+  id      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid     String    @db.Uuid
+  match   String?   @db.Uuid
+  title   String
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  read_at DateTime? @db.Timestamptz(6)
+  matches matches?  @relation(fields: [match], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users   users     @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([uid, created(sort: Desc)], map: "inbox")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model players {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  team             String             @db.Uuid
+  position         Int?
+  name             String
+  favorite_players favorite_players[]
+  teams            teams              @relation(fields: [team], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([team, position])
+}
+
+model reactions {
+  message  String   @db.Uuid
+  uid      String   @db.Uuid
+  emoji    String
+  messages messages @relation(fields: [message], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users    users    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([message, uid, emoji])
+}
+
+model reports {
+  id                            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  message                       String    @db.Uuid
+  reporter                      String    @db.Uuid
+  reason                        String
+  action                        String?
+  reviewer                      String?   @db.Uuid
+  created                       DateTime? @default(now()) @db.Timestamptz(6)
+  messages                      messages  @relation(fields: [message], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_reports_reporterTousers users     @relation("reports_reporterTousers", fields: [reporter], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_reports_reviewerTousers users?    @relation("reports_reviewerTousers", fields: [reviewer], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([message, reporter])
+}
+
+model resets {
+  token   String   @id
+  uid     String   @unique @db.Uuid
+  expires DateTime @db.Timestamptz(6)
+  users   users    @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
