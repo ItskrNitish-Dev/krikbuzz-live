@@ -7,7 +7,7 @@ import {
   canFollowOn,
   type State,
 } from "./domain/cricket/engine";
-import { open, settle } from "./predictions";
+import { open, settle, finishQuestions } from "./predictions";
 import { command } from "../../packages/contracts";
 import { z } from "zod";
 type Command = {
@@ -76,6 +76,11 @@ export function advance(id: string, cmd?: Command) {
         409,
         "INVALID_MATCH_STATE",
       );
+      if (action === "start")
+        await c.query(
+          "update questions set closes=least(closes,clock_timestamp()) where match=$1 and kind<>'OVER' and result is null",
+          [id],
+        );
       if (action !== "start") {
         check(
           action !== "follow-on" || canFollowOn(s),
@@ -139,6 +144,8 @@ export function advance(id: string, cmd?: Command) {
         "insert into notifications(uid,match,title) select uid,$1,$2 from saved join users on users.id=uid where match=$1 and kind='followed-matches' and alerts",
         [id, s.result || s.status],
       );
+    if (s.status === "COMPLETED" || s.status === "CANCELLED")
+      await finishQuestions(c, id, s, m.a);
     const response = {
       version: m.version + 1,
       status: s.status,

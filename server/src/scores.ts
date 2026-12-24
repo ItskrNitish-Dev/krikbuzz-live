@@ -160,7 +160,7 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
   ).rows.map((x) => ({ ...x.ball, seq: x.seq, created: x.created }));
   const question = (
     await db.query(
-      "select id,closes,idx from questions where match=$1 and result is null",
+      "select id,closes,idx,kind,options from questions where match=$1 and kind='OVER' and result is null",
       [id],
     )
   ).rows[0];
@@ -168,6 +168,12 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
     ...snapshot,
     balls,
     question,
+    specials: (
+      await db.query(
+        "select id,closes,kind,options,result from questions where match=$1 and kind<>'OVER' order by idx",
+        [id],
+      )
+    ).rows,
     scorecard: m.state.innings.map((i: any, n: number) => {
       const team = m.home.id === i.team ? m.home : m.away,
         other = m.home.id === i.team ? m.away : m.home;

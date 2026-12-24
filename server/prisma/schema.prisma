@@ -102,6 +102,7 @@ model picks {
   uid       String?    @db.Uuid
   question  String?    @db.Uuid
   choice    String
+  submitted DateTime   @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
   questions questions? @relation(fields: [question], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users     users?     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
   points    points?
@@ -119,15 +120,19 @@ model points {
 }
 
 model questions {
-  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  match    String?  @db.Uuid
-  innings  Int?
-  idx      Int?
-  baseline Int?
-  closes   DateTime @db.Timestamptz(6)
-  result   String?
-  picks    picks[]
-  matches  matches? @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  match        String?   @db.Uuid
+  innings      Int?
+  idx          Int?
+  baseline     Int?
+  closes       DateTime  @db.Timestamptz(6)
+  result       String?
+  kind         String    @default("OVER")
+  options      String[]  @default(["0–5", "6–9", "10+"])
+  evaluated    DateTime? @db.Timestamptz(6)
+  cancellation String?
+  picks        picks[]
+  matches      matches?  @relation(fields: [match], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([match, innings, idx])
 }
@@ -274,7 +279,7 @@ model audit {
   action  String
   status  Int
   created DateTime @default(now()) @db.Timestamptz(6)
-  users   users?   @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users   users?   @relation(fields: [actor], references: [id], onUpdate: NoAction)
 
   @@index([created(sort: Desc)], map: "recent_audit")
 }
@@ -296,4 +301,11 @@ model venues {
   country  String
   timezone String
   matches  matches[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model settings {
+  id             Int       @id
+  window_seconds Int
+  changed        DateTime? @default(now()) @db.Timestamptz(6)
 }
