@@ -44,10 +44,14 @@ model matches {
   speed                  Int?            @default(1)
   due                    DateTime?       @default(now()) @db.Timestamptz(6)
   failures               Int             @default(0)
+  venue_id               String?         @db.Uuid
+  series_id              String?         @db.Uuid
   commands               commands[]
   deliveries             deliveries[]
   teams_matches_aToteams teams           @relation("matches_aToteams", fields: [a], references: [id], onDelete: NoAction, onUpdate: NoAction)
   teams_matches_bToteams teams           @relation("matches_bToteams", fields: [b], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  series                 series?         @relation(fields: [series_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  venues                 venues?         @relation(fields: [venue_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   messages               messages[]
   notifications          notifications[]
   outbox                 outbox[]
@@ -55,6 +59,8 @@ model matches {
   saved                  saved[]
 
   @@index([scheduled], map: "fixtures")
+  @@index([series_id], map: "series_matches")
+  @@index([venue_id], map: "venue_matches")
 }
 
 model messages {
@@ -170,6 +176,7 @@ model users {
   theme                           String?            @default("light")
   alerts                          Boolean            @default(true)
   bio                             String?            @default("")
+  audit                           audit[]
   commands                        commands[]
   favorite_players                favorite_players[]
   favorite_teams                  favorite_teams[]
@@ -221,6 +228,7 @@ model players {
   team             String             @db.Uuid
   position         Int?
   name             String
+  role             String             @default("Batter")
   favorite_players favorite_players[]
   teams            teams              @relation(fields: [team], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -250,6 +258,7 @@ model reports {
   users_reports_reviewerTousers users?    @relation("reports_reviewerTousers", fields: [reviewer], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([message, reporter])
+  @@index([message], map: "message_reports")
 }
 
 model resets {
@@ -257,4 +266,34 @@ model resets {
   uid     String   @unique @db.Uuid
   expires DateTime @db.Timestamptz(6)
   users   users    @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model audit {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor   String?  @db.Uuid
+  action  String
+  status  Int
+  created DateTime @default(now()) @db.Timestamptz(6)
+  users   users?   @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([created(sort: Desc)], map: "recent_audit")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model series {
+  id      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name    String    @unique
+  format  String
+  starts  DateTime  @db.Date
+  ends    DateTime  @db.Date
+  matches matches[]
+}
+
+model venues {
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String    @unique
+  city     String
+  country  String
+  timezone String
+  matches  matches[]
 }

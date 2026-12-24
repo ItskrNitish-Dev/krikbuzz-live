@@ -7,7 +7,7 @@ api.get("/players", async (_, r) =>
     r,
     (
       await db.query(
-        "select p.*,t.name club from players p join teams t on p.team=t.id order by t.name,position",
+        "select p.*,t.name club from players p join teams t on p.team=t.id order by t.name,position,p.name",
       )
     ).rows,
   ),

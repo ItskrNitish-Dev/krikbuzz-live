@@ -1,3 +1,4 @@
+import "./management";
 import "./community";
 import "./fans";
 import { createServer } from "node:http";
