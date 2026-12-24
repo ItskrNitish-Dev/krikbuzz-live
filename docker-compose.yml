@@ -1,0 +1,10 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: krikbuzz
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["scores:/var/lib/postgresql/data"]
+volumes:
+  scores:
