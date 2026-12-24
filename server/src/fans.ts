@@ -110,7 +110,7 @@ api.get("/admin/activity-logs", async (_, r) =>
     r,
     (
       await db.query(
-        "select action,match,created from commands order by created desc limit 100",
+        "select action,status,actor,created from audit order by created desc limit 100",
       )
     ).rows,
   ),

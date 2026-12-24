@@ -5,7 +5,6 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { createHash, randomBytes } from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
-import { rateLimit } from "express-rate-limit";
 import type { PoolClient } from "pg";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const cookie = {
@@ -48,7 +47,6 @@ function finish(r: Response, result: Awaited<ReturnType<typeof issue>> | null) {
   r.cookie("refresh", result.token, { ...cookie, maxAge: 604800000 });
   send(r, result.data);
 }
-api.use("/auth", rateLimit({ windowMs: 60000, limit: 30 }));
 api.post(["/auth/register", "/auth/login"], async (q, r) => {
   const { email, password } = credentials.parse(q.body);
   let uid;

@@ -34,11 +34,44 @@ api.use((q, r, next) => {
   check(!q.headers.origin || q.headers.origin === env.ORIGIN, 403, "FORBIDDEN");
   next();
 });
-api.use(rateLimit({ windowMs: 60000, limit: 600 }));
+const limit = (max: number) =>
+  rateLimit({
+    windowMs: 60000,
+    limit: max,
+    handler: (_, r) => sendError(r, 429, "RATE_LIMITED"),
+  });
+api.use(limit(600));
+api.use("/auth", limit(30));
+api.use("/ai", limit(10));
+const writes = limit(60);
+api.use(["/chat", "/admin", "/predictions"], (q, r, next) =>
+  q.method === "GET" ? next() : writes(q, r, next),
+);
+api.post("/ai/chat", (_, r) => sendError(r, 503, "AI_UNAVAILABLE"));
+api.use("/admin", (q, r, next) => {
+  if (q.method !== "GET") {
+    const action = q.method + " " + q.path.slice(0, 180);
+    r.once("finish", () => {
+      if (r.locals.user?.role === "ADMIN")
+        void db
+          .query("insert into audit(actor,action,status) values($1,$2,$3)", [
+            r.locals.user.id,
+            action,
+            r.statusCode,
+          ])
+          .catch(() => log.error("Audit write failed"));
+    });
+  }
+  next();
+});
 api.get("/health/live", (_, r) => send(r, true));
 api.get("/health/ready", async (_, r) => {
-  await db.query("select 1 from matches");
-  send(r, true);
+  try {
+    await db.query("select 1 from matches,settings limit 1");
+    send(r, true);
+  } catch {
+    sendError(r, 503, "DATABASE_UNAVAILABLE");
+  }
 });
 app.use((_, r) => sendError(r, 404, "NOT_FOUND"));
 function sendError(r: Response, status: number, code: string) {
