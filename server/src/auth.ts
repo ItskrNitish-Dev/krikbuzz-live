@@ -96,13 +96,10 @@ api.post("/auth/logout", async (q, r) => {
   r.clearCookie("refresh", cookie);
   send(r, true);
 });
-export async function auth(q: Request, r: Response, next: NextFunction) {
+export async function identity(token: string) {
   let payload;
   try {
-    payload = jwt.verify(
-      q.headers.authorization?.slice(7) || "",
-      env.JWT_SECRET,
-    ) as jwt.JwtPayload;
+    payload = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
   } catch {
     check(false, 401, "AUTH_REQUIRED");
   }
@@ -113,7 +110,13 @@ export async function auth(q: Request, r: Response, next: NextFunction) {
     )
   ).rows[0];
   check(u, 401, "AUTH_REQUIRED");
-  r.locals.user = u;
+  return u;
+}
+export async function auth(q: Request, r: Response, next: NextFunction) {
+  const header = q.get("authorization");
+  check(header?.startsWith("Bearer "), 401, "AUTH_REQUIRED");
+  r.locals.user = await identity(header!.slice(7));
+
   next();
 }
 api.use("/admin", auth, (_, r, next) => {
