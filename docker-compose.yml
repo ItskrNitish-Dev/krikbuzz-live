@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17
+    image: postgres:17-alpine
     environment:
       POSTGRES_PASSWORD: local
       POSTGRES_DB: krikbuzz
@@ -11,7 +11,7 @@ services:
       interval: 3s
       retries: 15
   server:
-    build: .
+    build: {context: ., target: server}
     env_file: .env
     environment:
       DATABASE_URL: postgresql://postgres:local@db:5432/krikbuzz
@@ -20,11 +20,9 @@ services:
         condition: service_healthy
     command: sh -c 'npm run db && npm run seed && npm start'
   client:
-    build: .
+    build: {context: ., target: client}
     depends_on: [server]
-    environment:
-      API_TARGET: http://server:3000
-    command: npm run dev -- --host 0.0.0.0
+
     ports: ["127.0.0.1:5173:5173"]
 volumes:
   scores:
