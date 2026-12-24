@@ -1,6 +1,6 @@
 import { api, check, send } from "./app";
 import { auth } from "./auth";
-import { db } from "./db";
+import { db, transaction } from "./db";
 import { z } from "zod";
 import { name } from "../../packages/contracts";
 api.use("/me", auth);
@@ -40,8 +40,8 @@ api.get("/chat/rooms/:id/messages", auth, async (q, r) =>
     r,
     (
       await db.query(
-        "select m.id,u.name,body,created from messages m join users u on m.uid=u.id where match=$1 and not hidden order by created desc limit 50",
-        [z.uuid().parse(q.params.id)],
+        "select m.id,u.name,body,created,(select count(*)::int from reactions where message=m.id) likes,exists(select 1 from reactions where message=m.id and uid=$2) liked from messages m join users u on m.uid=u.id where match=$1 and not hidden order by created desc limit 50",
+        [z.uuid().parse(q.params.id), r.locals.user.id],
       )
     ).rows,
   ),
@@ -53,10 +53,19 @@ api.post("/chat/rooms/:id/messages", auth, async (q, r) => {
       body: z.string().trim().min(1).max(500),
     })
     .parse(q.body);
-  await db.query(
-    "insert into messages(uid,match,nonce,body) values($1,$2,$3,$4) on conflict do nothing",
-    [r.locals.user.id, z.uuid().parse(q.params.id), clientMessageId, body],
-  );
+  await transaction(async (c) => {
+    const u = (
+      await c.query(
+        "select muted_until>clock_timestamp() muted from users where id=$1 and active for update",
+        [r.locals.user.id],
+      )
+    ).rows[0];
+    check(u && !u.muted, 403, "CHAT_MUTED");
+    await c.query(
+      "insert into messages(uid,match,nonce,body) values($1,$2,$3,$4) on conflict do nothing",
+      [r.locals.user.id, z.uuid().parse(q.params.id), clientMessageId, body],
+    );
+  });
   q.app.get("socket")?.emit("chat:invalidate");
   send(r, true, 201);
 });
@@ -68,11 +77,18 @@ api.delete("/admin/messages/:id", async (q, r) => {
   send(r, true);
 });
 api.get("/admin/users", async (_, r) =>
-  send(r, (await db.query("select id,name,active,role from users")).rows),
+  send(
+    r,
+    (
+      await db.query(
+        "select id,name,active,role,muted_until>now() muted from users",
+      )
+    ).rows,
+  ),
 );
 api.patch("/admin/users/:id/status", async (q, r) => {
   const result = await db.query(
-    "update users set active=$1 where id=$2 and role='FAN'",
+    "with changed as (update users set active=$1 where id=$2 and role='FAN' returning id,active), revoked as (delete from sessions where uid in (select id from changed where not active)) select id from changed",
     [z.boolean().parse(q.body.active), z.uuid().parse(q.params.id)],
   );
   check(result.rowCount);
@@ -88,3 +104,69 @@ api.get("/admin/activity-logs", async (_, r) =>
     ).rows,
   ),
 );
+api.post("/chat/messages/:id/reactions", auth, async (q, r) => {
+  const emoji = z.literal("👏").parse(q.body.emoji);
+  await db.query(
+    "insert into reactions(message,uid,emoji) select id,$2,$3 from messages where id=$1 and not hidden on conflict do nothing",
+    [z.uuid().parse(q.params.id), r.locals.user.id, emoji],
+  );
+  q.app.get("socket")?.emit("chat:invalidate");
+  send(r, true);
+});
+api.delete("/chat/messages/:id/reactions/:emoji", auth, async (q, r) => {
+  await db.query(
+    "delete from reactions where message=$1 and uid=$2 and emoji=$3",
+    [z.uuid().parse(q.params.id), r.locals.user.id, q.params.emoji],
+  );
+  q.app.get("socket")?.emit("chat:invalidate");
+  send(r, true);
+});
+api.post("/chat/messages/:id/reports", auth, async (q, r) => {
+  const row = await db.query(
+    "insert into reports(message,reporter,reason) select id,$2,$3 from messages where id=$1 and not hidden returning id",
+    [
+      z.uuid().parse(q.params.id),
+      r.locals.user.id,
+      z.string().trim().min(2).max(300).parse(q.body.reason),
+    ],
+  );
+  check(row.rowCount, 404, "NOT_FOUND");
+  send(r, row.rows[0], 201);
+});
+api.get("/admin/moderation", async (_, r) =>
+  send(
+    r,
+    (
+      await db.query(
+        "select p.id,p.reason,p.action,m.body,u.name from reports p join messages m on m.id=p.message join users u on u.id=m.uid order by p.created desc limit 100",
+      )
+    ).rows,
+  ),
+);
+api.post("/admin/moderation/:id/resolve", async (q, r) => {
+  const action = z.enum(["hide", "dismiss"]).parse(q.body.action);
+  await transaction(async (c) => {
+    const report = await c.query(
+      "update reports set action=$1,reviewer=$2 where id=$3 and action is null returning message",
+      [action, r.locals.user.id, z.uuid().parse(q.params.id)],
+    );
+    check(report.rowCount, 409, "ALREADY_REVIEWED");
+    if (action === "hide")
+      await c.query("update messages set hidden=true where id=$1", [
+        report.rows[0].message,
+      ]);
+  });
+  q.app.get("socket")?.emit("chat:invalidate");
+  send(r, true);
+});
+api.post(["/admin/users/:id/mute", "/admin/users/:id/unmute"], async (q, r) => {
+  const duration = q.path.endsWith("/mute")
+    ? z.number().int().min(1).max(604800).parse(q.body.durationSeconds)
+    : 0;
+  const row = await db.query(
+    "update users set muted_until=now()+$1*interval '1 second' where id=$2 and role='FAN'",
+    [duration, z.uuid().parse(q.params.id)],
+  );
+  check(row.rowCount, 404, "NOT_FOUND");
+  send(r, true);
+});
