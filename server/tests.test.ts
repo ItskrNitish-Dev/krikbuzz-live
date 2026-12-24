@@ -54,3 +54,47 @@ test("winning extras end immediately and ties are distinct", () => {
   expect(applyDelivery(s, "Wd").nextState.status).toBe("COMPLETED");
   expect(applyDelivery(s, "0").nextState.result).toBe("Tie");
 });
+
+import {
+  declare,
+  startInnings,
+  chase,
+  canFollowOn,
+} from "./src/domain/cricket/engine";
+const longMatch = () => ({ ...initial("a", "b", "TEST", 27), status: "LIVE" });
+test("Test time ends in draw except on decisive delivery", () => {
+  const s = longMatch();
+  s.innings[0].balls = 2699;
+  expect(applyDelivery(s, "0").nextState.result).toBe("Draw");
+  expect(applyDelivery(s, "Nb").nextState.status).toBe("LIVE");
+});
+test("a first innings lead of 200 permits a follow-on and innings victory", () => {
+  const s = longMatch();
+  s.innings[0].runs = 300;
+  const second = startInnings(declare(s));
+  second.innings[1].runs = 101;
+  expect(canFollowOn(declare(second))).toBe(false);
+  second.innings[1].runs = 100;
+  const third = startInnings(declare(second), true);
+  expect(third.innings[2].team).toBe("b");
+  third.innings[2].runs = 150;
+  third.innings[2].wickets = 9;
+  expect(applyDelivery(third, "W").nextState).toMatchObject({
+    winner: "a",
+    result: "Won by an innings and 50 runs",
+  });
+});
+test("fourth innings chase uses both team aggregates", () => {
+  const s = longMatch();
+  s.innings[0].runs = 200;
+  const second = startInnings(declare(s));
+  second.innings[1].runs = 201;
+  const third = startInnings(declare(second));
+  third.innings[2].runs = 50;
+  const fourth = startInnings(declare(third));
+  expect(chase(fourth)).toBe(50);
+  fourth.innings[3].runs = 49;
+  expect(applyDelivery(fourth, "4").nextState.winner).toBe("b");
+  fourth.innings[3].wickets = 9;
+  expect(applyDelivery(fourth, "W").nextState.result).toBe("Tie");
+});

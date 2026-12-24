@@ -1,6 +1,7 @@
 export function innings(team: string) {
   return {
     team,
+    declared: false,
     runs: 0,
     wickets: 0,
     balls: 0,
@@ -21,7 +22,8 @@ export function initial(
     second,
     format,
     seed,
-    limit: format === "ODI" ? 300 : 120,
+    limit: format === "TEST" ? 2700 : format === "ODI" ? 300 : 120,
+    winner: null as string | null,
     status: "UPCOMING",
     result: "",
     innings: [innings(first)],
@@ -71,6 +73,7 @@ export function applyDelivery(state: State, force?: (typeof outcomes)[number]) {
     over: Math.floor(i.balls / 6),
     label: overs(i.balls + Number(legal)),
     striker: i.striker,
+    partner: i.partner,
     bowler: 6 + (Math.floor(i.balls / 6) % 5),
     code,
     bat,
@@ -97,19 +100,88 @@ export function applyDelivery(state: State, force?: (typeof outcomes)[number]) {
     swap();
     i.overRuns = 0;
   }
-  const lead = i.runs - s.innings[0].runs;
-  if (i.wickets === 10 || i.balls === s.limit || (n === 2 && lead > 0)) {
-    s.status = n === 1 ? "INNINGS_BREAK" : "COMPLETED";
-    if (n === 2)
-      s.result =
-        lead > 0
-          ? "Chasing side won by " + (10 - i.wickets) + " wickets"
-          : lead === 0
-            ? "Tie"
-            : "Batting first won by " + -lead + " runs";
-  }
+  resolve(s);
   return {
     nextState: s,
     ball: { ...ball, endOver, score: i.runs + "/" + i.wickets },
   };
+}
+
+export function remaining(s: State) {
+  return Math.max(
+    0,
+    s.limit -
+      (s.format === "TEST"
+        ? s.innings.reduce((a, x) => a + x.balls, 0)
+        : s.innings.at(-1)!.balls),
+  );
+}
+export function chase(s: State) {
+  if (s.innings.length !== (s.format === "TEST" ? 4 : 2)) return null;
+  const team = s.innings.at(-1)!.team;
+  return s.innings
+    .slice(0, -1)
+    .reduce((a, i) => a + (i.team === team ? -i.runs : i.runs), 1);
+}
+export function canFollowOn(s: State) {
+  return (
+    s.format === "TEST" &&
+    s.status === "INNINGS_BREAK" &&
+    s.innings.length === 2 &&
+    s.innings[0].runs - s.innings[1].runs >= 200
+  );
+}
+export function startInnings(state: State, follow = false) {
+  if (state.status !== "INNINGS_BREAK" || (follow && !canFollowOn(state)))
+    throw Error("Invalid innings");
+  const s = structuredClone(state);
+  const last = s.innings.at(-1)!.team;
+  s.innings.push(
+    innings(follow ? last : last === s.first ? s.second : s.first),
+  );
+  s.status = "LIVE";
+  return s;
+}
+export function declare(state: State) {
+  if (
+    state.format !== "TEST" ||
+    state.status !== "LIVE" ||
+    state.innings.length === 4
+  )
+    throw Error("Invalid declaration");
+  const s = structuredClone(state);
+  s.innings.at(-1)!.declared = true;
+  resolve(s);
+  return s;
+}
+function resolve(s: State) {
+  const i = s.innings.at(-1)!,
+    test = s.format === "TEST",
+    target = chase(s),
+    time = remaining(s) === 0;
+  const other = i.team === s.first ? s.second : s.first;
+  const closed = i.wickets === 10 || i.declared || (!test && time);
+  function finish(result: string, winner: string | null = null) {
+    s.result = result;
+    s.winner = winner;
+    s.status = "COMPLETED";
+  }
+  if (target !== null) {
+    if (i.runs >= target)
+      return finish("Won by " + (10 - i.wickets) + " wickets", i.team);
+    if (closed)
+      return i.runs === target - 1
+        ? finish("Tie")
+        : finish("Won by " + (target - 1 - i.runs) + " runs", other);
+  }
+  if (test && closed && s.innings.length === 3) {
+    const margin = s.innings.reduce(
+      (a, x) => a + (x.team === other ? x.runs : -x.runs),
+      0,
+    );
+    if (margin > 0)
+      return finish("Won by an innings and " + margin + " runs", other);
+  }
+  if (test && time) return finish("Draw");
+  if (closed) s.status = "INNINGS_BREAK";
 }
