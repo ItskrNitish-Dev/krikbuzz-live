@@ -7,6 +7,8 @@ test.skipIf(!process.env.TEST_DB)(
     await import("./src/catalog");
     await import("./src/simulation");
     await import("./src/scores");
+    await import("./src/community");
+    await import("./src/setup");
     const { db } = await import("./src/db");
     const api = request(app),
       p = "/api/v1";
@@ -42,6 +44,42 @@ test.skipIf(!process.env.TEST_DB)(
           .expect(201)
       ).body.data.id;
       let version = 0;
+      const players = (await api.get(p + "/players")).body.data;
+      const teams = [a, b].map((t) => {
+        const battingOrder = players
+          .filter((x: any) => x.team === t.id && x.position)
+          .map((x: any) => x.id);
+        return {
+          teamId: t.id,
+          battingOrder,
+          captainId: battingOrder[0],
+          keeperId: battingOrder[1],
+        };
+      });
+      const setup = (action: string, body: any, key = crypto.randomUUID()) =>
+        api
+          .put(p + "/admin/matches/" + id + "/" + action)
+          .set(headers)
+          .set("Idempotency-Key", key)
+          .send(body);
+      await setup("playing-xi", {
+        teams: [teams[0], teams[0]],
+        expectedVersion: 0,
+      }).expect(422);
+      await setup("playing-xi", { teams, expectedVersion: 0 }).expect(200);
+      await setup("toss", {
+        winnerId: crypto.randomUUID(),
+        decision: "BAT",
+        expectedVersion: 1,
+      }).expect(422);
+      const key = crypto.randomUUID();
+      for (let j = 0; j < 2; j++)
+        await setup(
+          "toss",
+          { winnerId: b.id, decision: "BOWL", expectedVersion: 1 },
+          key,
+        ).expect(200);
+      version = 2;
       async function command(action: string, status = 200) {
         const row = await api
           .post(p + "/admin/simulation/" + id + "/" + action)

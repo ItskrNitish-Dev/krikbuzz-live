@@ -1,9 +1,12 @@
 import { test, expect } from "@playwright/test";
-test.use({ launchOptions: { executablePath: process.env.CHROMIUM } });
+test.use({
+  baseURL: process.env.E2E_ORIGIN ?? "http://localhost:5173",
+  launchOptions: { executablePath: process.env.CHROMIUM },
+});
 test("simulated cricket on desktop and mobile", async ({ page }) => {
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 950 });
-    await page.goto("http://localhost:5173/");
+    await page.goto("/");
     await expect(page.locator("h1")).toBeVisible();
     await page.screenshot({ path: "test-results/home-" + width + ".png" });
     await page.locator(".track .card").first().click();
@@ -30,7 +33,7 @@ test("simulated cricket on desktop and mobile", async ({ page }) => {
 });
 test("authenticated dashboards", async ({ page }) => {
   test.skip(!process.env.ADMIN_EMAIL);
-  await page.goto("http://localhost:5173/login");
+  await page.goto("/login");
   await page.getByPlaceholder("Email").fill(process.env.ADMIN_EMAIL!);
   await page
     .getByPlaceholder("Password · 10+ characters")
@@ -39,13 +42,13 @@ test("authenticated dashboards", async ({ page }) => {
   await expect(page.getByText("Operations · dashboard")).toBeVisible();
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 950 });
-    await page.goto("http://localhost:5173/admin/simulation");
+    await page.goto("/admin/simulation");
     await expect(page.getByText("Operations · simulation")).toBeVisible();
     await page.screenshot({ path: "test-results/admin-" + width + ".png" });
   }
   await page.getByText("Sign out").click();
   await expect(page.getByText("Sign In")).toBeVisible();
-  await page.goto("http://localhost:5173/register");
+  await page.goto("/register");
   await page.getByPlaceholder("Full name").fill("Demo Fan");
   await page
     .getByPlaceholder("Email")
@@ -64,7 +67,7 @@ test("two independent fans exchange a room message", async ({ browser }) => {
   const tabs = await Promise.all([browser.newPage(), browser.newPage()]);
   await Promise.all(
     tabs.map(async (page, j) => {
-      await page.goto("http://localhost:5173/register");
+      await page.goto("/register");
       await page.getByPlaceholder("Full name").fill("Fan " + j);
       await page
         .getByPlaceholder("Email")
@@ -74,7 +77,7 @@ test("two independent fans exchange a room message", async ({ browser }) => {
         .fill(crypto.randomUUID());
       await page.getByText("Continue").click();
       await expect(page.getByText("Saved matches")).toBeVisible();
-      await page.goto("http://localhost:5173/chat");
+      await page.goto("/chat");
       await page.locator("section nav a").first().click();
       await expect(page.getByPlaceholder("Message")).toBeVisible();
     }),
