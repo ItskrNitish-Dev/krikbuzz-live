@@ -8,6 +8,7 @@ import { tick } from "./simulation";
 import { db, env } from "./db";
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: env.ORIGIN } });
+app.set("socket", io);
 let stop = false;
 async function loop() {
   try {

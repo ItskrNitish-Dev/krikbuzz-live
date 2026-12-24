@@ -83,3 +83,9 @@ socket.on("match:updated", ({ matchId, version }) => {
     predicate: (q) => String(q.queryKey[0]).startsWith("/matches"),
   });
 });
+// Send no room or private message content to public connections.
+socket.on("chat:invalidate", () => {
+  cache.invalidateQueries({
+    predicate: (q) => String(q.queryKey[0]).startsWith("/chat/"),
+  });
+});

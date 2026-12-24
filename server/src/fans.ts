@@ -57,12 +57,14 @@ api.post("/chat/rooms/:id/messages", auth, async (q, r) => {
     "insert into messages(uid,match,nonce,body) values($1,$2,$3,$4) on conflict do nothing",
     [r.locals.user.id, z.uuid().parse(q.params.id), clientMessageId, body],
   );
+  q.app.get("socket")?.emit("chat:invalidate");
   send(r, true, 201);
 });
 api.delete("/admin/messages/:id", async (q, r) => {
   await db.query("update messages set hidden=true where id=$1", [
     z.uuid().parse(q.params.id),
   ]);
+  q.app.get("socket")?.emit("chat:invalidate");
   send(r, true);
 });
 api.get("/admin/users", async (_, r) =>
