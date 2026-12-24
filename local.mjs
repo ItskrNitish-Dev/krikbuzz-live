@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import EmbeddedPostgres from "embedded-postgres";
 const pg = new EmbeddedPostgres({
   databaseDir: ".pg",
@@ -6,5 +7,5 @@ const pg = new EmbeddedPostgres({
   port: 55432,
   persistent: true,
 });
-await pg.initialise();
+if (!existsSync(".pg/PG_VERSION")) await pg.initialise();
 await pg.start();
