@@ -3,7 +3,7 @@ import { db } from "./db";
 import { z } from "zod";
 import { overs, type State } from "./domain/cricket/engine";
 const query =
-  "select m.id,m.version,m.venue,m.scheduled,m.running,m.speed,m.state-'seed' as state,to_jsonb(a.*) as home,to_jsonb(b.*) as away from matches m join teams a on m.a=a.id join teams b on m.b=b.id";
+  "select m.id,m.version,m.venue,m.scheduled,m.running,m.failures>=5 as interrupted,m.speed,m.state-'seed' as state,to_jsonb(a.*) as home,to_jsonb(b.*) as away from matches m join teams a on m.a=a.id join teams b on m.b=b.id";
 export function summarize(m: any) {
   const s: State = m.state,
     i = s.innings.at(-1)!,

@@ -227,6 +227,12 @@ export function Admin({
             return (
               <article key={m.id}>
                 <Card m={m} />
+                {m.interrupted && (
+                  <p role="alert">
+                    Paused after five delivery failures. Check the database
+                    before resuming.
+                  </p>
+                )}
                 {actions.map((a) => (
                   <button
                     key={a}

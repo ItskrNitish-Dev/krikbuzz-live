@@ -20,6 +20,9 @@ export function advance(id: string, cmd?: Command) {
       )
     ).rows[0];
     check(m, 404, "NOT_FOUND");
+    const payload = cmd
+      ? { version: cmd.expectedVersion, speed: cmd.speed ?? null }
+      : null;
     if (cmd) {
       const previous = (
         await c.query("select * from commands where uid=$1 and key=$2", [
@@ -29,7 +32,11 @@ export function advance(id: string, cmd?: Command) {
       ).rows[0];
       if (previous) {
         check(
-          previous.match === id && previous.action === cmd.action,
+          previous.match === id &&
+            previous.action === cmd.action &&
+            (!previous.payload ||
+              (previous.payload.version === payload?.version &&
+                previous.payload.speed === payload?.speed)),
           409,
           "KEY_CONFLICT",
         );
@@ -112,7 +119,7 @@ export function advance(id: string, cmd?: Command) {
       running: m.running,
     };
     await c.query(
-      "update matches set version=version+1,state=$2,running=$3,speed=$4,due=greatest(clock_timestamp()+interval '4 seconds'/$4::int,(select max(closes) from questions where match=$1 and result is null)) where id=$1",
+      "update matches set failures=0,version=version+1,state=$2,running=$3,speed=$4,due=greatest(clock_timestamp()+interval '4 seconds'/$4::int,(select max(closes) from questions where match=$1 and result is null)) where id=$1",
       [id, s, m.running, m.speed],
     );
     await c.query("insert into outbox(match,version) values($1,$2)", [
@@ -121,8 +128,8 @@ export function advance(id: string, cmd?: Command) {
     ]);
     if (cmd)
       await c.query(
-        "insert into commands(uid,key,match,action,response) values($1,$2,$3,$4,$5)",
-        [cmd.uid, cmd.key, id, action, response],
+        "insert into commands(uid,key,match,action,response,payload) values($1,$2,$3,$4,$5,$6)",
+        [cmd.uid, cmd.key, id, action, response, payload],
       );
     return response;
   });
@@ -140,12 +147,16 @@ api.post("/admin/simulation/:id/:action", async (q, r) =>
 );
 export async function tick() {
   const due = await db.query(
-    "select id from matches where running and due<=now() order by due limit 20",
+    "select id,version from matches where running and due<=now() order by due limit 20",
   );
-  for (const { id } of due.rows)
+  for (const { id, version } of due.rows)
     try {
       await advance(id);
     } catch {
       log.error({ id }, "Delivery failed");
+      await db.query(
+        "update matches set failures=failures+1,running=failures<4,due=now()+interval '1 second'*power(2,failures) where id=$1 and version=$2 and running and due<=now()",
+        [id, version],
+      );
     }
 }
