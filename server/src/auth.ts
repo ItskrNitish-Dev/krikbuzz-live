@@ -1,0 +1,54 @@
+import {api,send,check} from './app'
+import {db,env,transaction} from './db'
+import {credentials,name} from '../../packages/contracts'
+import bcrypt from 'bcryptjs'
+import jwt from 'jsonwebtoken'
+import {createHash,randomBytes} from 'node:crypto'
+import type {Request,Response,NextFunction} from 'express'
+import {rateLimit} from 'express-rate-limit'
+import type {PoolClient} from 'pg'
+const hash=(s:string)=>createHash('sha256').update(s).digest('hex')
+const cookie={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict' as const,path:'/api/v1/auth'}
+async function issue(c:PoolClient,uid:string,family=String(crypto.randomUUID())){
+const token=randomBytes(32).toString('hex')
+await c.query('insert into sessions(token,uid,family) values($1,$2,$3)',[hash(token),uid,family])
+const user=(await c.query('select id,name,email,role from users where id=$1 and active',[uid])).rows[0]
+check(user,401,'AUTH_REQUIRED')
+return {token,data:{user,accessToken:jwt.sign({uid,family},env.JWT_SECRET,{expiresIn:900}),expiresIn:900}}
+}
+function finish(r:Response,result:Awaited<ReturnType<typeof issue>>|null){
+check(result,401,'AUTH_REQUIRED')
+r.cookie('refresh',result.token,{...cookie,maxAge:604800000});send(r,result.data)
+}
+api.use('/auth',rateLimit({windowMs:60000,limit:30}))
+api.post(['/auth/register','/auth/login'],async(q,r)=>{
+const {email,password}=credentials.parse(q.body)
+let uid
+if(q.path.endsWith('register')){
+uid=(await db.query('insert into users(email,name,hash) values($1,$2,$3) returning id',[email,name.parse(q.body.fullName),await bcrypt.hash(password,12)])).rows[0].id
+}else{
+const u=(await db.query('select * from users where email=$1',[email])).rows[0]
+check(u&&await bcrypt.compare(password,u.hash),401,'AUTH_REQUIRED');uid=u.id
+}
+finish(r,await transaction(c=>issue(c,uid)))
+})
+api.post('/auth/refresh',async(q,r)=>finish(r,await transaction(async c=>{
+const token=hash(q.cookies.refresh||'')
+const s=(await c.query('select * from sessions where token=$1 and expires>now() for update',[token])).rows[0]
+if(!s)return null
+if(s.used){await c.query('delete from sessions where family=$1',[s.family]);return null}
+await c.query('update sessions set used=true where token=$1',[token])
+return issue(c,s.uid,s.family)
+})))
+api.post('/auth/logout',async(q,r)=>{
+await db.query('delete from sessions where family=(select family from sessions where token=$1)',[hash(q.cookies.refresh||'')])
+r.clearCookie('refresh',cookie);send(r,true)
+})
+export async function auth(q:Request,r:Response,next:NextFunction){
+let payload
+try{payload=jwt.verify(q.headers.authorization?.slice(7)||'',env.JWT_SECRET) as jwt.JwtPayload}catch{check(false,401,'AUTH_REQUIRED')}
+const u=(await db.query('select id,name,email,role from users where active and id=$1 and exists(select 1 from sessions where family=$2 and uid=$1 and not used and expires>now())',[payload.uid,payload.family])).rows[0]
+check(u,401,'AUTH_REQUIRED');r.locals.user=u;next()
+}
+api.use('/admin',auth,(_,r,next)=>{check(r.locals.user.role==='ADMIN',403,'FORBIDDEN');next()})
+api.get('/auth/me',auth,(_,r)=>send(r,r.locals.user))
