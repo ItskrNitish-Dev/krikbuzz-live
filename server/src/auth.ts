@@ -27,7 +27,7 @@ async function issue(
   ]);
   const user = (
     await c.query(
-      "select id,name,email,role from users where id=$1 and active",
+      "select id,name,email,role,theme,bio,alerts from users where id=$1 and active",
       [uid],
     )
   ).rows[0];
@@ -108,7 +108,7 @@ export async function auth(q: Request, r: Response, next: NextFunction) {
   }
   const u = (
     await db.query(
-      "select id,name,email,role from users where active and id=$1 and exists(select 1 from sessions where family=$2 and uid=$1 and not used and expires>now())",
+      "select id,name,email,role,theme,bio,alerts from users where active and id=$1 and exists(select 1 from sessions where family=$2 and uid=$1 and not used and expires>now())",
       [payload.uid, payload.family],
     )
   ).rows[0];
@@ -121,3 +121,79 @@ api.use("/admin", auth, (_, r, next) => {
   next();
 });
 api.get("/auth/me", auth, (_, r) => send(r, r.locals.user));
+
+import { writeFile } from "node:fs/promises";
+import { z } from "zod";
+api.post("/auth/forgot-password", async (q, r) => {
+  const email = credentials.shape.email.parse(q.body?.email);
+  const folder = process.env.DEV_MAIL_DIR;
+  check(
+    process.env.NODE_ENV !== "production" && folder,
+    503,
+    "MAIL_UNAVAILABLE",
+  );
+  const token = randomBytes(32).toString("hex");
+  const row = await db.query(
+    "insert into resets(uid,token,expires) select id,$2,now()+interval '20 minutes' from users where email=$1 and active on conflict(uid) do update set token=excluded.token,expires=excluded.expires returning uid",
+    [email, hash(token)],
+  );
+  if (row.rowCount)
+    await writeFile(
+      folder + "/" + crypto.randomUUID() + ".txt",
+      email + "\n" + env.ORIGIN + "/reset-password#" + token,
+      { mode: 0o600, flag: "wx" },
+    );
+  send(r, true);
+});
+async function replacePassword(c: PoolClient, uid: string, password: string) {
+  await c.query("update users set hash=$1 where id=$2", [
+    await bcrypt.hash(password, 12),
+    uid,
+  ]);
+  await c.query("delete from resets where uid=$1", [uid]);
+  await c.query("delete from sessions where uid=$1", [uid]);
+}
+api.post("/auth/reset-password", async (q, r) => {
+  const token = z.string().length(64).parse(q.body?.token);
+  const password = credentials.shape.password.parse(q.body?.password);
+  await transaction(async (c) => {
+    const row = await c.query(
+      "delete from resets where token=$1 and expires>clock_timestamp() returning uid",
+      [hash(token)],
+    );
+    check(row.rowCount, 422, "RESET_EXPIRED");
+    await replacePassword(c, row.rows[0].uid, password);
+  });
+  send(r, true);
+});
+api.post("/me/change-password", auth, async (q, r) => {
+  const uid = r.locals.user.id;
+  const old = credentials.shape.password.parse(q.body?.currentPassword),
+    password = credentials.shape.password.parse(q.body?.newPassword);
+  await transaction(async (c) => {
+    const row = await c.query("select hash from users where id=$1 for update", [
+      uid,
+    ]);
+    check(await bcrypt.compare(old, row.rows[0].hash), 422, "WRONG_PASSWORD");
+    await replacePassword(c, uid, password);
+  });
+  send(r, true);
+});
+api.get("/me/sessions", auth, async (_, r) =>
+  send(
+    r,
+    (
+      await db.query(
+        "select family,expires from sessions where uid=$1 and not used and expires>now() order by expires desc",
+        [r.locals.user.id],
+      )
+    ).rows,
+  ),
+);
+api.delete("/me/sessions/:family", auth, async (q, r) => {
+  await db.query("delete from sessions where uid=$1 and family=$2", [
+    r.locals.user.id,
+    z.uuid().parse(q.params.family),
+  ]);
+  send(r, true);
+});
