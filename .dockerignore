@@ -5,3 +5,7 @@ node_modules
 **/node_modules
 client/dist
 test-results
+
+.env.*
+.vercel
+*.dump

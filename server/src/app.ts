@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import express, {
   type Request,
   type Response,
@@ -23,12 +24,17 @@ export function check(
 export function send(r: Response, data: unknown, status = 200) {
   r.status(status).json({ success: true, message: "OK", data });
 }
+app.set("trust proxy", env.TRUST_PROXY_HOPS);
 app.use(
   helmet(),
   cors({ origin: env.ORIGIN, credentials: true }),
   cookieParser(),
   express.json({ limit: "32kb" }),
 );
+app.use("/api", (_, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
 app.use("/api/v1", api);
 api.use((q, r, next) => {
   check(!q.headers.origin || q.headers.origin === env.ORIGIN, 403, "FORBIDDEN");
@@ -82,6 +88,18 @@ api.get("/health/ready", async (_, r) => {
     sendError(r, 503, "DATABASE_UNAVAILABLE");
   }
 });
+if (env.SERVE_CLIENT === "true") {
+  const root = fileURLToPath(new URL("../../client/dist/", import.meta.url));
+  app.use("/api", (_, r) => sendError(r, 404, "NOT_FOUND"));
+  app.use(express.static(root, { index: false }));
+  app.get("/{*path}", (req, res, next) => {
+    if (!req.accepts("html") || req.path.startsWith("/assets/")) return next();
+    res.sendFile("index.html", {
+      root,
+      headers: { "Cache-Control": "no-cache" },
+    });
+  });
+}
 app.use((_, r) => sendError(r, 404, "NOT_FOUND"));
 function sendError(r: Response, status: number, code: string) {
   const requestId = crypto.randomUUID();

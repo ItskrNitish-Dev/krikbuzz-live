@@ -5,7 +5,22 @@ export const env = z
   .object({
     DATABASE_URL: z.string().url(),
     JWT_SECRET: z.string().min(32),
-    ORIGIN: z.string().url(),
+    ORIGIN: z
+      .url({ protocol: /^https?$/ })
+      .refine((value) => {
+        const u = new URL(value);
+        return (
+          !u.username &&
+          !u.password &&
+          u.pathname === "/" &&
+          !u.search &&
+          !u.hash &&
+          (process.env.NODE_ENV !== "production" || u.protocol === "https:")
+        );
+      })
+      .transform((value) => new URL(value).origin),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
+    SERVE_CLIENT: z.enum(["true", "false"]).default("false"),
     WINDOW_SECONDS: z.coerce.number().int().min(5).default(15),
     PORT: z.coerce.number().default(3000),
   })

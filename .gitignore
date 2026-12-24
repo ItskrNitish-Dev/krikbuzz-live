@@ -3,3 +3,8 @@ node_modules
 dist
 test-results
 .pg
+
+.env.*
+!.env.example
+.vercel
+*.dump
