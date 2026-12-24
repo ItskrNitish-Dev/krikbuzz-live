@@ -153,3 +153,52 @@ test("admin tools open and fixture setup loads valid squad options", async ({
     page.getByRole("button", { name: "Save playing XIs" }).first(),
   ).toBeEnabled();
 });
+test("admin starts a one-over match and a separate fan sees their prediction settle", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!process.env.ADMIN_EMAIL);
+  test.setTimeout(100000);
+  const fan = await browser.newPage();
+  await fan.goto("/register");
+  await fan.getByPlaceholder("Full name").fill("Match Fan");
+  await fan
+    .getByPlaceholder("Email")
+    .fill(crypto.randomUUID() + "@example.org");
+  await fan
+    .getByPlaceholder("Password · 10+ characters")
+    .fill(crypto.randomUUID());
+  await fan.getByText("Continue").click();
+  await expect(fan.getByText("Saved matches")).toBeVisible();
+  await page.goto("/login");
+  await page.getByPlaceholder("Email").fill(process.env.ADMIN_EMAIL!);
+  await page
+    .getByPlaceholder("Password · 10+ characters")
+    .fill(process.env.ADMIN_PASSWORD!);
+  await page.getByText("Continue").click();
+  await expect(page.getByText("Operations · dashboard")).toBeVisible();
+  await page.goto("/admin/matches");
+  const venue = "Test " + crypto.randomUUID().slice(0, 8);
+  await page.locator('select[name="b"]').selectOption({ index: 1 });
+  await page.getByPlaceholder("Venue").fill(venue);
+  await page.locator("input[name=scheduled]:visible").fill("2030-06-10T16:00");
+  await page.locator("input[name=oversPerInnings]").fill("1");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const fixture = page.locator("article").filter({ hasText: venue });
+  await expect(fixture).toHaveCount(1);
+  const href = await fixture.locator("a.card").getAttribute("href");
+  await fan.goto(href!.replace("/live", "/prediction"));
+  await expect(fan.getByText("No open question")).toBeVisible();
+  await fixture.getByRole("button", { name: "start", exact: true }).click();
+  await fan.getByRole("button", { name: "6–9" }).click();
+  await expect(fan.getByText("Your call · 6–9")).toBeVisible();
+  await fixture.getByRole("button", { name: "10×", exact: true }).click();
+  await expect(fixture.getByText("next-innings")).toBeVisible({
+    timeout: 40000,
+  });
+  await fan.goto("/fan/notifications");
+  await expect(fan.getByText(/Prediction ·/)).toBeVisible();
+  await fixture.getByText("next-innings").click();
+  await expect(fixture.getByText(/COMPLETED/)).toBeVisible({ timeout: 40000 });
+  await fan.close();
+});
