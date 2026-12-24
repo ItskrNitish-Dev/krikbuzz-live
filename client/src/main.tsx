@@ -1,3 +1,4 @@
+import { Directory, Recovery } from "./Personal";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -67,15 +68,10 @@ function App() {
         </>
       );
     if (route === "news") return <News id={id} />;
-    if (route === "teams")
-      return teams
-        ?.filter((t: any) => !id || id === t.id)
-        .map((t: any) => (
-          <section key={t.id}>
-            <h2>{t.name}</h2>
-            {t.xi.join(" · ")}
-          </section>
-        ));
+    if (route === "teams" || route === "players")
+      return <Directory kind={route} id={id} />;
+    if (route === "forgot-password" || route === "reset-password")
+      return <Recovery key={route} reset={route === "reset-password"} />;
     if (["login", "register"].includes(route))
       return <Login register={route === "register"} />;
     if (!user) return <Navigate to="/login" replace />;

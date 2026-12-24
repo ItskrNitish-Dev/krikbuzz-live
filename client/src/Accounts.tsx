@@ -1,3 +1,4 @@
+import { Directory, Settings, Inbox } from "./Personal";
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { act, useData, session } from "./api";
@@ -35,6 +36,11 @@ export function Login({ register }: { register: boolean }) {
         />
         <button>Continue</button>
       </form>
+      {!register && (
+        <p>
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
+      )}
       <Link to={register ? "/login" : "/register"}>
         {register ? "Sign In" : "Create account"}
       </Link>
@@ -50,6 +56,10 @@ export function Fan({ page, matches }: { page: string; matches: any[] }) {
         {[
           "dashboard",
           "profile",
+          "settings",
+          "notifications",
+          "favourite-teams",
+          "favourite-players",
           "bookmarks",
           "following-matches",
           "predictions",
@@ -61,7 +71,13 @@ export function Fan({ page, matches }: { page: string; matches: any[] }) {
       </nav>
       <section>
         <h2>{page}</h2>
-        {page === "profile" ? (
+        {page === "settings" ? (
+          <Settings />
+        ) : page === "notifications" ? (
+          <Inbox />
+        ) : page.startsWith("favourite-") ? (
+          <Directory only kind={page.slice(10)} />
+        ) : page === "profile" ? (
           <form
             onSubmit={async (e) => {
               e.preventDefault();

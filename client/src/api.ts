@@ -6,7 +6,13 @@ export const cache = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 export const session = create<{
-  user?: { name: string; role: string };
+  user?: {
+    name: string;
+    role: string;
+    theme: string;
+    bio: string;
+    alerts: boolean;
+  };
   ready: boolean;
   error: string;
 }>(() => ({ ready: false, error: "" }));
