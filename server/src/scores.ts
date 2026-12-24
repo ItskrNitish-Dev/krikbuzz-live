@@ -47,23 +47,111 @@ export function summarize(m: any) {
     innings: s.innings.map((x) => ({ ...x, overs: overs(x.balls) })),
   };
 }
-api.get("/matches", async (q, r) =>
-  send(
-    r,
-    (
-      await db.query(
-        query +
-          " where ($1::text is null or state->>'status'=$1) order by running desc, scheduled desc limit 100",
-        [z.string().optional().parse(q.query.status)],
-      )
-    ).rows.map(summarize),
-  ),
-);
+const bounds = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(100),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+});
+api.get("/matches", async (q, r) => {
+  const {
+    limit,
+    page,
+    status,
+    format,
+    teamId,
+    seriesId,
+    venueId,
+    from,
+    to,
+    q: term,
+  } = bounds
+    .extend({
+      status: z.string().optional(),
+      format: z.enum(["TEST", "T20", "ODI"]).optional(),
+      teamId: z.uuid().optional(),
+      seriesId: z.uuid().optional(),
+      venueId: z.uuid().optional(),
+      from: z.iso.datetime().optional(),
+      to: z.iso.datetime().optional(),
+      q: z.string().max(100).optional(),
+    })
+    .parse(q.query);
+  const matches = await db.query(
+    query +
+      ` where ($1::text is null or state->>'status'=$1)
+and ($2::text is null or state->>'format'=$2)
+and ($3::uuid is null or $3 in (m.a,m.b))
+and ($4::uuid is null or series_id=$4) and ($5::uuid is null or venue_id=$5)
+and ($6::timestamptz is null or scheduled>=$6) and ($7::timestamptz is null or scheduled<$7)
+and ($8::text is null or strpos(lower(a.name||' '||b.name||' '||venue),lower($8))>0)
+order by running desc, scheduled desc,m.id limit $9 offset $10`,
+    [
+      status,
+      format,
+      teamId,
+      seriesId,
+      venueId,
+      from,
+      to,
+      term,
+      limit,
+      (page - 1) * limit,
+    ],
+  );
+  send(r, matches.rows.map(summarize));
+});
 api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
   const id = z.uuid().parse(q.params.id);
   const m = (await db.query(query + " where m.id=$1", [id])).rows[0];
   check(m, 404, "NOT_FOUND");
+  const view = z
+    .enum([
+      "overview",
+      "live",
+      "scorecard",
+      "commentary",
+      "squads",
+      "highlights",
+      "stats",
+      "predictions",
+    ])
+    .optional()
+    .parse(q.params.view);
   const snapshot = summarize(m);
+  if (view === "commentary" || view === "highlights") {
+    const { limit, cursor, filter, innings } = bounds
+      .extend({
+        cursor: z.coerce.number().int().positive().optional(),
+        filter: z.enum(["wickets", "boundaries", "extras"]).optional(),
+        innings: z.coerce.number().int().min(1).max(4).optional(),
+      })
+      .parse(q.query);
+    const rows = await db.query(
+      `select seq,ball,created from deliveries where match=$1 and seq<=$2 and ($3::int is null or seq<$3)
+ and ($4::int is null or (ball->>'inning')::int=$4)
+ and ($5::text is null or case $5 when 'wickets' then (ball->>'wicket')::boolean when 'boundaries' then (ball->>'bat')::int>=4 when 'extras' then (ball->>'extra')::int>0 end)
+ and ($6::boolean=false or (ball->>'wicket')::boolean or (ball->>'bat')::int>=4)
+ order by seq desc limit $7`,
+      [
+        id,
+        m.version,
+        cursor,
+        innings,
+        filter,
+        view === "highlights",
+        limit + 1,
+      ],
+    );
+    const balls = rows.rows
+      .slice(0, limit)
+      .map((x) => ({ ...x.ball, seq: x.seq, created: x.created }));
+    return send(r, {
+      ...snapshot,
+      balls,
+      nextCursor: rows.rows.length > limit ? balls.at(-1)?.seq : null,
+    });
+  }
+  if (view === "squads" || view === "overview") return send(r, snapshot);
+
   const balls = (
     await db.query(
       "select seq,ball,created from deliveries where match=$1 and seq<=$2 order by seq desc",

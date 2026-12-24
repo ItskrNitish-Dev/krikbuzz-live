@@ -40,8 +40,19 @@ api.get("/chat/rooms/:id/messages", auth, async (q, r) =>
     r,
     (
       await db.query(
-        "select m.id,u.name,body,created,(select count(*)::int from reactions where message=m.id) likes,exists(select 1 from reactions where message=m.id and uid=$2) liked from messages m join users u on m.uid=u.id where match=$1 and not hidden order by created desc limit 50",
-        [z.uuid().parse(q.params.id), r.locals.user.id],
+        "select m.id,u.name,body,created,(select count(*)::int from reactions where message=m.id) likes,exists(select 1 from reactions where message=m.id and uid=$2) liked from messages m join users u on m.uid=u.id where match=$1 and not hidden and ($3::uuid is null or (m.created,m.id)<(select created,id from messages where id=$3 and match=$1)) order by created desc,m.id desc limit $4",
+        [
+          z.uuid().parse(q.params.id),
+          r.locals.user.id,
+          z.uuid().optional().parse(q.query.cursor),
+          z.coerce
+            .number()
+            .int()
+            .min(1)
+            .max(100)
+            .default(50)
+            .parse(q.query.limit),
+        ],
       )
     ).rows,
   ),
