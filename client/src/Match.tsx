@@ -152,6 +152,10 @@ export function Match({ id, view }: { id: string; view: string }) {
             </h2>
             <Table rows={s.batting} />
             <Table rows={s.bowling} />
+            <h3>Fall of wickets</h3>
+            <Table rows={s.wickets} />
+            <h3>Partnerships</h3>
+            <Table rows={s.partnerships} />
           </section>
         ))}
       {["live", "stats"].includes(view) && (
@@ -179,6 +183,22 @@ export function Match({ id, view }: { id: string; view: string }) {
             ))}
         </section>
       )}
+      {view === "stats" &&
+        m.scorecard.map((s: any, j: number) => (
+          <section key={j}>
+            <h2>Innings {j + 1} · Milestones</h2>
+            <Table rows={s.milestones} />
+            <h3>Over totals</h3>
+            <Table
+              rows={s.summary.map((o: any) => ({
+                ...o,
+                bowler: teams.find((t) => t.id !== m.innings[j].team).xi[
+                  o.bowler
+                ],
+              }))}
+            />
+          </section>
+        ))}
       {["live", "commentary", "highlights"].includes(view) && (
         <section>
           <h2>{view === "highlights" ? "Highlights" : "Ball by ball"}</h2>

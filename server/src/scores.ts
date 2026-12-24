@@ -1,3 +1,4 @@
+import { project } from "./domain/cricket/projections";
 import { api, send, check } from "./app";
 import { db } from "./db";
 import { z } from "zod";
@@ -74,13 +75,17 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
       const team = m.home.id === i.team ? m.home : m.away,
         other = m.home.id === i.team ? m.away : m.home;
       const events = balls.filter((x) => x.inning === n + 1);
+      const projection = project([...events].reverse(), team.xi);
       return {
+        ...projection,
         extras: events.reduce((a, x) => a + x.extra, 0),
         batting: team.xi.map((name: string, j: number) => {
           const b = events.filter((x) => x.striker === j);
           return {
             name,
             runs: b.reduce((a, x) => a + x.bat, 0),
+            fours: b.filter((x) => x.bat === 4).length,
+            sixes: b.filter((x) => x.bat === 6).length,
             balls: b.filter((x) => x.code !== "Wd").length,
             out: b.some((x) => x.wicket),
           };
@@ -89,6 +94,11 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
           const b = events.filter((x) => x.bowler === j + 6);
           return {
             name,
+            maidens: projection.summary.filter(
+              (x) => x.bowler === j + 6 && x.balls === 6 && x.charged === 0,
+            ).length,
+            wides: b.filter((x) => x.code === "Wd").length,
+            noBalls: b.filter((x) => x.code === "Nb").length,
             overs: overs(b.filter((x) => x.legal).length),
             runs: b.reduce(
               (a, x) => a + (["B", "Lb"].includes(x.code) ? 0 : x.total),
