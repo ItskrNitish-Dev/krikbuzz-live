@@ -9,7 +9,7 @@ export function Card({ m }: { m: any }) {
         {m.state.status.replace("_", " ")} • {m.state.format} · {m.venue}
       </small>
       {[m.home, m.away].map((t) => {
-        const i = m.innings.find((x: any) => x.team === t.id);
+        const i = m.innings.filter((x: any) => x.team === t.id).at(-1);
         return (
           <div className="row" key={t.id}>
             <b>
@@ -24,7 +24,10 @@ export function Card({ m }: { m: any }) {
           </div>
         );
       })}
-      <small>{m.state.result || new Date(m.scheduled).toLocaleString()}</small>
+      <small>
+        {m.winner && m.winner + " · "}
+        {m.state.result || new Date(m.scheduled).toLocaleString()}
+      </small>
     </Link>
   );
 }

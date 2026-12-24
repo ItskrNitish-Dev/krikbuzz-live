@@ -101,6 +101,7 @@ export function Admin({
                 <select name="format">
                   <option>T20</option>
                   <option>ODI</option>
+                  <option>TEST</option>
                 </select>
                 <input required name="venue" placeholder="Venue" />
                 <input required name="scheduled" type="datetime-local" />
@@ -212,9 +213,16 @@ export function Admin({
               status === "UPCOMING"
                 ? ["start", "cancel"]
                 : status === "INNINGS_BREAK"
-                  ? ["next-innings", "cancel"]
+                  ? [
+                      "next-innings",
+                      ...(m.canFollowOn ? ["follow-on"] : []),
+                      "cancel",
+                    ]
                   : status === "LIVE"
                     ? [
+                        ...(m.state.format === "TEST" && m.innings.length < 4
+                          ? ["declare"]
+                          : []),
                         ...(m.running ? ["pause"] : ["resume", "next-ball"]),
                         "cancel",
                       ]
@@ -237,7 +245,10 @@ export function Admin({
                   <button
                     key={a}
                     onClick={() => {
-                      if (a !== "cancel" || confirm("Cancel this match?"))
+                      if (
+                        !["cancel", "declare"].includes(a) ||
+                        confirm("Confirm " + a + "?")
+                      )
                         void run(a);
                     }}
                   >

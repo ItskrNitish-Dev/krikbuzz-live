@@ -1,18 +1,35 @@
 import { api, send, check } from "./app";
 import { db } from "./db";
 import { z } from "zod";
-import { overs, type State } from "./domain/cricket/engine";
+import {
+  chase,
+  remaining,
+  canFollowOn,
+  overs,
+  type State,
+} from "./domain/cricket/engine";
 const query =
   "select m.id,m.version,m.venue,m.scheduled,m.running,m.failures>=5 as interrupted,m.speed,m.state-'seed' as state,to_jsonb(a.*) as home,to_jsonb(b.*) as away from matches m join teams a on m.a=a.id join teams b on m.b=b.id";
 export function summarize(m: any) {
   const s: State = m.state,
     i = s.innings.at(-1)!,
-    left = s.limit - i.balls;
-  const target = s.innings.length === 2 ? s.innings[0].runs + 1 : null;
+    left = remaining(s);
+  const target = chase(s);
   const need = target ? Math.max(0, target - i.runs) : null;
   return {
     ...m,
     isSimulated: true,
+    canFollowOn: canFollowOn(s),
+    session:
+      s.format === "TEST"
+        ? Math.min(15, 1 + Math.floor((s.limit - left) / 180))
+        : null,
+    winner:
+      s.winner === m.home.id
+        ? m.home.name
+        : s.winner === m.away.id
+          ? m.away.name
+          : null,
     target,
     need,
     left,

@@ -1,6 +1,12 @@
 import { api, check, send, log } from "./app";
 import { db, transaction } from "./db";
-import { applyDelivery, innings, type State } from "./domain/cricket/engine";
+import {
+  applyDelivery,
+  declare,
+  startInnings,
+  canFollowOn,
+  type State,
+} from "./domain/cricket/engine";
 import { open, settle } from "./predictions";
 import { command } from "../../packages/contracts";
 import { z } from "zod";
@@ -51,13 +57,33 @@ export function advance(id: string, cmd?: Command) {
       s.status = "CANCELLED";
       m.running = false;
       await settle(c, id, 0, false);
-    } else if (action === "start" || action === "next-innings") {
+    } else if (action === "declare") {
+      check(
+        s.status === "LIVE" && s.format === "TEST" && s.innings.length < 4,
+        409,
+        "INVALID_MATCH_STATE",
+      );
+      s = declare(s);
+      m.running = false;
+      await settle(c, id, 0, false);
+    } else if (
+      action === "start" ||
+      action === "next-innings" ||
+      action === "follow-on"
+    ) {
       check(
         s.status === (action === "start" ? "UPCOMING" : "INNINGS_BREAK"),
         409,
         "INVALID_MATCH_STATE",
       );
-      if (action === "next-innings") s.innings.push(innings(s.second));
+      if (action !== "start") {
+        check(
+          action !== "follow-on" || canFollowOn(s),
+          409,
+          "INVALID_MATCH_STATE",
+        );
+        s = startInnings(s, action === "follow-on");
+      }
       s.status = "LIVE";
       m.running = true;
       await open(c, id, s);

@@ -146,7 +146,9 @@ export function Match({ id, view }: { id: string; view: string }) {
         m.scorecard.map((s: any, j: number) => (
           <section key={j}>
             <h2>
-              Innings {j + 1} · Extras {s.extras}
+              {teams.find((t) => t.id === m.innings[j].team).name} · Innings{" "}
+              {j + 1} {m.innings[j].declared ? "(declared)" : ""} · Extras{" "}
+              {s.extras}
             </h2>
             <Table rows={s.batting} />
             <Table rows={s.bowling} />
@@ -157,6 +159,11 @@ export function Match({ id, view }: { id: string; view: string }) {
           <h2>
             {team.name} · {i.runs}/{i.wickets} ({i.overs})
           </h2>
+          {m.session && (
+            <p>
+              Simulated Test · Session {m.session}/15 · {m.left} balls remaining
+            </p>
+          )}
           CRR {m.crr ?? "—"} · RRR {m.rrr ?? "—"}{" "}
           {m.target &&
             " · Target " + m.target + " · " + m.need + " from " + m.left}

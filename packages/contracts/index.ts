@@ -21,7 +21,7 @@ export const fixture = z
     b: z.uuid(),
     venue: name,
     scheduled: z.iso.datetime(),
-    format: z.enum(["T20", "ODI"]),
+    format: z.enum(["T20", "ODI", "TEST"]),
     first: z.uuid(),
   })
   .refine((v) => v.a !== v.b && [v.a, v.b].includes(v.first));
