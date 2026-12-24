@@ -1,0 +1,30 @@
+import {api,send,check} from './app'
+import {db} from './db'
+import {z} from 'zod'
+import {overs,type State} from './domain/cricket/engine'
+const query="select m.id,m.version,m.venue,m.scheduled,m.running,m.speed,m.state-'seed' as state,to_jsonb(a) as home,to_jsonb(b) as away from matches m join teams a on m.a=a.id join teams b on m.b=b.id"
+export function summarize(m:any){
+const s:State=m.state,i=s.innings.at(-1)!,left=s.limit-i.balls
+const target=s.innings.length===2?s.innings[0].runs+1:null
+const need=target?Math.max(0,target-i.runs):null
+return {...m,isSimulated:true,target,need,left,crr:i.balls?(i.runs*6/i.balls).toFixed(2):null,rrr:need!==null&&left?(need*6/left).toFixed(2):null,innings:s.innings.map(x=>({...x,overs:overs(x.balls)}))}
+}
+api.get('/matches',async(q,r)=>send(r,(await db.query(query+" where ($1::text is null or state->>'status'=$1) order by running desc, scheduled desc limit 100",[z.string().optional().parse(q.query.status)])).rows.map(summarize)))
+api.get(['/matches/:id','/matches/:id/:view'],async(q,r)=>{
+const id=z.uuid().parse(q.params.id)
+const m=(await db.query(query+" where m.id=$1",[id])).rows[0]
+check(m,404,'NOT_FOUND')
+const balls=(await db.query('select seq,ball,created from deliveries where match=$1 and seq<=$2 order by seq desc',[id,m.version])).rows.map(x=>({...x.ball,seq:x.seq,created:x.created}))
+const question=(await db.query('select id,closes,idx from questions where match=$1 and result is null',[id])).rows[0]
+send(r,{...summarize(m),balls,question,scorecard:m.state.innings.map((i:any,n:number)=>{
+const team=m.home.id===i.team?m.home:m.away,other=m.home.id===i.team?m.away:m.home
+const events=balls.filter(x=>x.inning===n+1)
+return {extras:events.reduce((a,x)=>a+x.extra,0),batting:team.xi.map((name:string,j:number)=>{
+const b=events.filter(x=>x.striker===j)
+return {name,runs:b.reduce((a,x)=>a+x.bat,0),balls:b.filter(x=>x.code!=='Wd').length,out:b.some(x=>x.wicket)}
+}),bowling:other.xi.slice(6).map((name:string,j:number)=>{
+const b=events.filter(x=>x.bowler===j+6)
+return {name,overs:overs(b.filter(x=>x.legal).length),runs:b.reduce((a,x)=>a+(['B','Lb'].includes(x.code)?0:x.total),0),wickets:b.filter(x=>x.code==='W').length}
+})}
+})})
+})
