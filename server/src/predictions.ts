@@ -33,6 +33,10 @@ export async function settle(
     result,
     question.id,
   ]);
+  await c.query(
+    "insert into notifications(uid,match,title) select p.uid,$1,concat('Over prediction · ',$2::text,case when p.choice=$2 then ' · +10 points' else '' end) from picks p join users u on p.uid=u.id where p.question=$3 and u.alerts",
+    [id, result, question.id],
+  );
   if (complete)
     await c.query(
       "insert into points(pick,delta) select id,10 from picks where question=$1 and choice=$2 on conflict do nothing",

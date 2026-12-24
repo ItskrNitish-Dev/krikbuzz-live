@@ -96,6 +96,16 @@ export function advance(id: string, cmd?: Command) {
           check(false);
       }
     }
+    if (
+      m.state.status !== s.status ||
+      action === "start" ||
+      action === "cancel" ||
+      action === "next-innings"
+    )
+      await c.query(
+        "insert into notifications(uid,match,title) select uid,$1,$2 from saved join users on users.id=uid where match=$1 and kind='followed-matches' and alerts",
+        [id, s.result || s.status],
+      );
     const response = {
       version: m.version + 1,
       status: s.status,
