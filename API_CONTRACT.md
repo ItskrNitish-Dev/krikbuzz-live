@@ -12,3 +12,11 @@ Base /api/v1. JSON success {success:true,message,data,meta?}; errors {success:fa
 - GET /health/live, /health/ready (minimal safe output). Generate OpenAPI and test route/schema consistency. Where a route name conflicts with existing repository, retain compatible alias or documented migration.
 
 ## A6. WebSocket contract
+
+## Implemented inventory
+
+Use openapi.yaml for the currently mounted HTTP operations. It uses JSON syntax compatible with YAML 1.2. Regenerate with npm run contracts and check for drift with npm run contracts:check. The generator reads the Express route registry without starting the simulation. Some response data is described only at the envelope level. The larger target contract above includes operations and DTOs that differ from the development release.
+
+The fixture body uses a, b, first, format, scheduled and venue. Optional winner and decision specify the toss. Without those fields the first batting side is treated as having elected to bat. Optional seriesId, venueId and oversPerInnings apply to registered series, venues and shortened play. PUT setup operations accept expectedVersion and the Idempotency-Key header. Simulation actions share these requirements.
+
+Predictions use the displayed option string as optionId. The submission is immutable. Match summary data omits the RNG seed. For commentary, pass the returned nextCursor as cursor. For chat pass the last message UUID as cursor. Both list newest first.

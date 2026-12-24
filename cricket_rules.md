@@ -8,4 +8,10 @@ Prediction: create one eligible over question per type/innings/over, server cloc
 
 ## Current simulation subset
 
-Both formats use five bowlers in cyclic order from XI slots 7–11. Singles, triples and single byes and leg byes change strike. Wides and no-balls add only the automatic extra. The simplified generator treats no-balls as faced, wides as not faced, and ordinary wicket and striker run-out as zero-run legal deliveries. A free hit suppresses ordinary wickets. No compound outcomes. Cancel partial over questions and close full overs including extras. Ties stand without a super over.
+All formats use five bowlers in cyclic order from XI slots 7–11. Singles, triples and single byes and leg byes change strike. Wides and no-balls add only the automatic extra. The simplified generator treats no-balls as faced, wides as not faced, and ordinary wicket and striker run-out as zero-run legal deliveries. A free hit suppresses ordinary wickets. No compound outcomes. Cancel partial over questions and close full overs including extras. Ties stand without a super over.
+
+T20 and ODI fixtures default to 20 and 50 overs. An optional shorter limit applies to both innings. The five-player rotation gives no bowler consecutive overs and distributes the remainder in batting order.
+
+Test simulation has one shared time budget of 2,700 legal deliveries. A session represents 180 deliveries. There are no weather delays or overnight breaks. The admin may declare an innings before the fourth, or enforce a follow-on after a first-innings lead of at least 200. If the side batting its second innings in the third innings closes behind, it loses by an innings. The fourth-innings target uses both teams' aggregate scores. A decisive delivery takes precedence over time expiry. Otherwise time expiry produces a draw.
+
+Before play, an admin can open a winner question or ask for the runs scored in the final innings played. The bands are below 150, 150–199 and 200 or more. Home and away refer to the order shown in the prediction tab. Both questions lock at the earlier of their deadline and match start. A cancelled match voids outstanding questions. Completed over rewards stand. The UTC reporting period is based on evaluation time.

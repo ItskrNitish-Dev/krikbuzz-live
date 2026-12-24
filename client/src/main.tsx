@@ -18,6 +18,7 @@ import { Admin } from "./Admin";
 import "./style.css";
 void refresh();
 function App() {
+  const [menu, toggleMenu] = useState(false);
   const { user, ready, error } = session(),
     loc = useLocation();
   const [, route, id, tab] = loc.pathname.split("/");
@@ -133,20 +134,42 @@ function App() {
   }
   return (
     <div className={theme}>
-      <header>
+      <header
+        onKeyDown={(e) => {
+          if (e.key === "Escape") toggleMenu(false);
+        }}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a")) toggleMenu(false);
+        }}
+      >
         <div>
           <Link className="brand" to="/">
             <Radio /> Krikbuzz Live
           </Link>
-          <NavLink to="/">Home</NavLink>
-          <NavLink to="/matches">Matches</NavLink>
-          <NavLink to="/news">News</NavLink>
+          <button
+            className="mobileMenu"
+            aria-expanded={menu}
+            aria-controls="navigation"
+            onClick={() => toggleMenu(!menu)}
+          >
+            Menu
+          </button>
+          <NavLink className="wide" to="/">
+            Home
+          </NavLink>
+          <NavLink className="wide" to="/matches">
+            Matches
+          </NavLink>
+          <NavLink className="wide" to="/news">
+            News
+          </NavLink>
           <span style={{ flex: 1 }} />
-          <Link aria-label="Search" to="/search">
+          <Link className="wide" aria-label="Search" to="/search">
             <Search size={18} />
           </Link>
           {user && (
             <Link
+              className="accountName wide"
               to={user.role === "ADMIN" ? "/admin/dashboard" : "/fan/dashboard"}
             >
               {user.name} · {user.role}
@@ -172,6 +195,21 @@ function App() {
             <Link to="/login">Sign In</Link>
           )}
         </div>
+        <nav id="navigation" hidden={!menu} aria-label="Mobile navigation">
+          <Link to="/matches">Matches</Link>
+          <Link to="/news">News</Link>
+          <Link to="/search">Search</Link>
+          <Link to="/teams">Teams</Link>
+          <Link to="/players">Players</Link>
+          {user && (
+            <Link
+              to={user.role === "ADMIN" ? "/admin/dashboard" : "/fan/dashboard"}
+            >
+              {user.name} · {user.role}
+            </Link>
+          )}
+          {user && <Link to="/chat">Chat Rooms</Link>}
+        </nav>
       </header>
       <main>
         <small>SIMULATED CRICKET · ALL SCORES ARE FICTIONAL</small>

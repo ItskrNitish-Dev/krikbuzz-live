@@ -8,6 +8,20 @@ test("simulated cricket on desktop and mobile", async ({ page }) => {
     await page.setViewportSize({ width, height: 950 });
     await page.goto("/");
     await expect(page.locator("h1")).toBeVisible();
+    expect(
+      await page
+        .locator("header > div")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    if (width < 820) {
+      const menu = page.getByRole("button", { name: "Menu", exact: true });
+      await menu.click();
+      await expect(
+        page.getByRole("navigation", { name: "Mobile navigation" }),
+      ).toBeVisible();
+      await menu.press("Escape");
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+    }
     await page.screenshot({ path: "test-results/home-" + width + ".png" });
     await page.locator(".track .card").first().click();
     await expect(page.locator("h2").last()).toHaveText("Ball by ball");
@@ -22,7 +36,7 @@ test("simulated cricket on desktop and mobile", async ({ page }) => {
       "commentary",
       "prediction",
     ]) {
-      await page.locator("nav a").getByText(view, { exact: true }).click();
+      await page.locator("main nav a").getByText(view, { exact: true }).click();
       await expect(page.locator("section").first()).toBeVisible();
     }
     await page.getByLabel("Theme").click();
@@ -145,7 +159,7 @@ test("admin tools open and fixture setup loads valid squad options", async ({
     "users",
     "matches",
   ]) {
-    await page.locator("nav").getByText(pageName, { exact: true }).click();
+    await page.locator("main nav").getByText(pageName, { exact: true }).click();
     await expect(page.getByText("Operations · " + pageName)).toBeVisible();
   }
   await page.locator("summary").first().click();

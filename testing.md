@@ -1,9 +1,25 @@
-Tests: pure engine deterministic seed, legal/illegal balls, extras, strike rotation, wickets/free hit, quotas, over completion, innings/chase/tie/Test draw, replay invariants; DB integration concurrent worker, duplicate commands, rollback/outbox, restart, prediction deadline race, duplicate award, incomplete over, RBAC, token rotation, chat mute/report, news publishing; socket unauthorized rooms, dedupe/reconnect/gaps; E2E guest/fan/admin complete flow with two browser sessions observing live updates, all eight tabs, both carousels, mobile widths and themes. Run lint/typecheck/unit/integration/E2E/build; record actual commands/results, do not invent pass counts. Seed fixtures are clearly simulated; no mock endpoints in production. Include screenshots of homepage, match centre, fan dashboard, admin simulation at desktop/tablet/mobile if browser available; disclose if unavailable.
+# Verification record
 
-## Development run
+Use a separate database for isolated integration tests. Never run the simulation worker on the same database at the same time. When both ran against one database during verification, the outbox test observed nine pending events after the worker dispatched two. The isolated run found all eleven expected rows.
 
-- Dependencies installed via npm install. Prisma migrate deploy and seed succeeded on embedded PostgreSQL.
-- npm run build passed strict TypeScript and Vite. Vite warned about ignored library use-client directives.
-- TEST_DB=1 npm test passed 5 tests including Supertest and concurrent PostgreSQL writes. Use a fresh seeded test database without a running worker. Omit TEST_DB to skip the database test.
-- With the local API and Vite running and the seeded administrator email and password exported, CHROMIUM=/usr/bin/chromium npx playwright test --workers=1 passed 3 tests. These create fan accounts and a message. Only run against disposable data.
-- docker compose config --quiet passed. Docker daemon unavailable for service startup. Lint and full acceptance matrix outstanding.
+## Executed checks
+
+|Command|Observed result|
+|---|---|
+|npm run lint|ESLint passed across client, server, contracts, tests and scripts. The explicit-any rule is off.|
+|npm run contracts:check|Generated inventory matched 113 HTTP operations. This is a registry and schema drift check, not 113 HTTP tests.|
+|npm run build|TypeScript strict check and Vite production build passed. Vite emitted library directive warnings.|
+|TEST_DB=1 npm test|12 tests passed across six files on a separate seeded PostgreSQL database.|
+|npx playwright test --workers=1|Six Chromium tests passed with admin credentials and independent browser contexts.|
+|cat server/prisma/migrations/*/migration.sql followed by byte comparison with schema.sql|All four migrations matched the consolidated SQL.|
+|Docker Compose build and startup|PostgreSQL 17 Alpine, API and nginx started. An existing test volume upgraded through migrations 003 and 004. Readiness succeeded and the players endpoint returned 66 entries through nginx.|
+
+The Docker verification used an isolated Compose project, a host port override and a BuildKit CA certificate secret for the network proxy. Early builds hit certificate and storage errors. The successful build used a compact image with development dependencies removed. The final mobile header changes were built and checked separately in Vite preview.
+
+## Test boundaries
+
+- Engine cases cover illegal deliveries, free hits, replay, over changes, quotas, ties, time expiry, follow-on and fourth-innings targets.
+- Integration cases exercise account recovery and replay, favorite ownership, chat retries, mutes, suspension, reports, socket authorization, duplicate commands, race conditions, toss and XI validation, a four-innings result, exact points and private alerts.
+- Browser cases cover all eight tabs, theme changes, navigation, fan and admin dashboards, two-session chat, settings, favorites, search and the admin console. The live case creates a shortened fixture, starts the worker, submits a fan pick, waits for the first innings to end, checks the fan inbox and completes the chase. Use the default 15-second window when reproducing this case.
+- Screenshots in docs/screenshots are viewport captures at widths 1440, 768 and 390. They are evidence of rendering, not an accessibility certification.
+- No exhaustive load, security, cross-browser, external provider or infrastructure recovery certification was performed. See PROJECT_STATUS.md for the release boundaries.
