@@ -8,7 +8,7 @@ import { app, log } from "./app";
 import "./catalog";
 import "./scores";
 import { tick } from "./simulation";
-import { db, env } from "./db";
+import { jobEvents, db, env } from "./db";
 const http = createServer(app);
 const io = attach(http);
 app.set("socket", io);
@@ -26,7 +26,7 @@ function wake() {
   clearTimeout(timer);
   void loop();
 }
-app.on("simulation:committed", wake);
+jobEvents.on("simulation:committed", wake);
 async function loop() {
   busy = true;
   notified = false;

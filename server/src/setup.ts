@@ -1,6 +1,6 @@
 import { api, send, check } from "./app";
 import "./auth";
-import { transaction } from "./db";
+import { jobEvents, transaction } from "./db";
 import { z } from "zod";
 import { playingXI, command } from "../../packages/contracts";
 import { innings } from "./domain/cricket/engine";
@@ -114,5 +114,5 @@ api.put("/admin/matches/:id/:action", async (q, r) => {
       return response;
     }),
   );
-  q.app.emit("simulation:committed");
+  jobEvents.emit("simulation:committed");
 });

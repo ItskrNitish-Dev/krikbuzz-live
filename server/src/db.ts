@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+export const jobEvents = new EventEmitter();
 import "dotenv/config";
 import { Pool, type PoolClient } from "pg";
 import { z } from "zod";

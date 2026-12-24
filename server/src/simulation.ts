@@ -1,5 +1,5 @@
-import { app, api, check, send, log } from "./app";
-import { db, transaction } from "./db";
+import { api, check, send, log } from "./app";
+import { jobEvents, db, transaction } from "./db";
 import {
   applyDelivery,
   declare,
@@ -166,7 +166,7 @@ export async function advance(id: string, cmd?: Command) {
       );
     return response;
   });
-  if (cmd) app.emit("simulation:committed");
+  if (cmd) jobEvents.emit("simulation:committed");
   return result;
 }
 api.post("/admin/simulation/:id/:action", async (q, r) =>
