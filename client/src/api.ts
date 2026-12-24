@@ -103,7 +103,12 @@ export async function act(url: string, data = {}, method = "POST") {
     return false;
   }
 }
-const socket = io();
+// WebSocket upgrades go straight to the persistent Railway process.
+const socket = io(
+  import.meta.env.VITE_RAILWAY_ORIGIN
+    ? new URL(import.meta.env.VITE_RAILWAY_ORIGIN).origin
+    : undefined,
+);
 socket.on("connect", () =>
   socket.emit("matches:subscribe", {}, () => cache.invalidateQueries()),
 );
