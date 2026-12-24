@@ -75,6 +75,7 @@ export function Table({ rows }: { rows: any[] }) {
   );
 }
 export function Match({ id, view }: { id: string; view: string }) {
+  const [filter, setFilter] = useState("");
   const { data: m, isError } = useData("/matches/" + id, true);
   const user = session((s) => s.user);
   const saved = useData(user ? "/me/dashboard" : "").data;
@@ -203,7 +204,29 @@ export function Match({ id, view }: { id: string; view: string }) {
       {["live", "commentary", "highlights"].includes(view) && (
         <section>
           <h2>{view === "highlights" ? "Highlights" : "Ball by ball"}</h2>
+          {view === "commentary" && (
+            <select
+              aria-label="Event filter"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="">All events</option>
+              <option>Boundaries</option>
+              <option>Wickets</option>
+              <option>Extras</option>
+            </select>
+          )}
           {m.balls
+            .filter(
+              (b: any) =>
+                view !== "commentary" ||
+                !filter ||
+                (filter === "Wickets"
+                  ? b.wicket
+                  : filter === "Boundaries"
+                    ? b.bat >= 4
+                    : b.extra),
+            )
             .filter((b: any) => view !== "highlights" || b.wicket || b.bat >= 4)
             .slice(0, view === "live" ? 10 : undefined)
             .map((b: any) => {

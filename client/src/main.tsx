@@ -9,7 +9,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Moon, Sun, Radio } from "lucide-react";
+import { Moon, Sun, Radio, Search } from "lucide-react";
 import { act, session, cache, refresh, useData } from "./api";
 import { Home, Card, News, Board } from "./Home";
 import { Match } from "./Match";
@@ -25,10 +25,36 @@ function App() {
     [search, find] = useState(""),
     [ai, show] = useState(false);
   const { data: matches, isError } = useData("/matches"),
-    teams = useData("/teams").data;
+    results = useData(
+      route === "search" && search.trim()
+        ? "/search?q=" + encodeURIComponent(search.trim())
+        : "",
+    ).data;
+  const [format, setFormat] = useState("");
   const status = new URLSearchParams(loc.search).get("status");
   function page() {
     if (!ready || !matches) return isError ? "Scores unavailable" : "Loading…";
+    if (route === "search")
+      return (
+        <section>
+          <h2>Search cricket</h2>
+          <input
+            type="search"
+            aria-label="Search cricket"
+            placeholder="Team, player, venue or headline"
+            value={search}
+            maxLength={80}
+            onChange={(e) => find(e.target.value)}
+          />
+          {results?.length === 0 && <p>No matches found</p>}
+          {results?.map((x: any) => (
+            <article key={x.id}>
+              <small>{x.kind} · </small>
+              <Link to={"/" + x.kind + "/" + x.id}>{x.name}</Link>
+            </article>
+          ))}
+        </section>
+      );
     if (!route) return <Home matches={matches} />;
     if (route === "matches")
       return id ? (
@@ -51,10 +77,21 @@ function App() {
             value={search}
             onChange={(e) => find(e.target.value)}
           />
+          <select
+            aria-label="Format"
+            value={format}
+            onChange={(e) => setFormat(e.target.value)}
+          >
+            <option value="">All formats</option>
+            <option>T20</option>
+            <option>ODI</option>
+            <option>TEST</option>
+          </select>
           <div className="grid">
             {matches
               .filter(
                 (m: any) =>
+                  (!format || m.state.format === format) &&
                   (!status || m.state.status === status) &&
                   [m.home.name, m.away.name, m.venue]
                     .join(" ")
@@ -74,6 +111,14 @@ function App() {
       return <Recovery key={route} reset={route === "reset-password"} />;
     if (["login", "register"].includes(route))
       return <Login register={route === "register"} />;
+    if (route === "403") return "403 · Administrator access required";
+    if (!["leaderboard", "fan", "admin", "chat"].includes(route))
+      return (
+        <section>
+          <h2>404 · Page unavailable</h2>
+          <Link to="/">Back home</Link>
+        </section>
+      );
     if (!user) return <Navigate to="/login" replace />;
     if (route === "leaderboard") return <Board />;
     if (route === "chat") return <Chat id={id} matches={matches} />;
@@ -97,6 +142,9 @@ function App() {
           <NavLink to="/matches">Matches</NavLink>
           <NavLink to="/news">News</NavLink>
           <span style={{ flex: 1 }} />
+          <Link aria-label="Search" to="/search">
+            <Search size={18} />
+          </Link>
           {user && (
             <Link
               to={user.role === "ADMIN" ? "/admin/dashboard" : "/fan/dashboard"}

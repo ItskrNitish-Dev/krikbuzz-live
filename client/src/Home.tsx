@@ -91,7 +91,7 @@ export function Home({ matches }: { matches: any[] }) {
     const t = setInterval(() => set((x) => (x + 1) % 4), 7500);
     return () => clearInterval(t);
   }, [paused]);
-  const live = "/matches/" + matches[0]?.id;
+  const live = matches.length ? "/matches/" + matches[0].id : "/matches";
   const [title, body, label, path, second, url] = [
     [
       "Experience Cricket Like Never Before.",
@@ -147,6 +147,7 @@ export function Home({ matches }: { matches: any[] }) {
       <div
         className="hero"
         onMouseEnter={() => pause(true)}
+        onMouseLeave={() => pause(false)}
         onFocus={() => pause(true)}
       >
         <small>EVERY BALL. EVERY MOMENT.</small>
