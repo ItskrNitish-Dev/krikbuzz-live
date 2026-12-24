@@ -1,0 +1,97 @@
+import { test, expect } from "vitest";
+import request from "supertest";
+test.skipIf(!process.env.TEST_DB)(
+  "admin completes a Test match with declarations, pause and a winning delivery",
+  async () => {
+    const { app } = await import("./src/app");
+    await import("./src/catalog");
+    await import("./src/simulation");
+    await import("./src/scores");
+    const { db } = await import("./src/db");
+    const api = request(app),
+      p = "/api/v1";
+    const {
+      body: { data },
+    } = await api
+      .post(p + "/auth/register")
+      .send({
+        email: crypto.randomUUID() + "@example.org",
+        fullName: "Test Manager",
+        password: crypto.randomUUID(),
+      })
+      .expect(200);
+    const headers = { Authorization: "Bearer " + data.accessToken };
+    let id: string | undefined;
+    try {
+      await db.query("update users set role='ADMIN' where id=$1", [
+        data.user.id,
+      ]);
+      const [a, b] = (await api.get(p + "/teams")).body.data;
+      id = (
+        await api
+          .post(p + "/admin/matches")
+          .set(headers)
+          .send({
+            a: a.id,
+            b: b.id,
+            first: a.id,
+            venue: "Test Ground",
+            format: "TEST",
+            scheduled: new Date().toISOString(),
+          })
+          .expect(201)
+      ).body.data.id;
+      let version = 0;
+      async function command(action: string, status = 200) {
+        const row = await api
+          .post(p + "/admin/simulation/" + id + "/" + action)
+          .set(headers)
+          .set("Idempotency-Key", crypto.randomUUID())
+          .send({ expectedVersion: version })
+          .expect(status);
+        if (status === 200) expect(row.body.data.version).toBe(++version);
+      }
+      await command("start");
+      for (let j = 0; j < 3; j++) {
+        await command("declare");
+        await command("next-innings");
+      }
+      await command("pause");
+      await command("next-ball", 409);
+      await db.query("update questions set closes=now() where match=$1", [id]);
+      await db.query(
+        "update matches set state=jsonb_set(state,'{seed}','37') where id=$1",
+        [id],
+      );
+      for (let k = 0; k < 6; k++) {
+        await command("next-ball");
+        const m = (await api.get(p + "/matches/" + id).expect(200)).body.data;
+        if (m.state.status === "COMPLETED") {
+          expect(m.innings).toHaveLength(4);
+          expect(m.winner).toBe(b.name);
+          expect(m.scorecard[3].partnerships[0].runs).toBe(m.innings[3].runs);
+          expect(m.question).toBeUndefined();
+          expect(
+            (
+              await db.query(
+                "select count(*)::int n from outbox where match=$1",
+                [id],
+              )
+            ).rows[0].n,
+          ).toBe(version);
+          await command("resume", 409);
+          return;
+        }
+      }
+      throw Error("chase did not finish");
+    } finally {
+      for (const table of ["questions", "commands", "deliveries", "outbox"])
+        await db.query("delete from " + table + " where match=$1", [id]);
+      await db.query("delete from matches where id=$1", [id]);
+      await db.query("delete from sessions where uid=$1", [data.user.id]);
+      await db.query("delete from users where id=$1", [data.user.id]);
+      await db.end();
+    }
+  },
+  60000,
+);
