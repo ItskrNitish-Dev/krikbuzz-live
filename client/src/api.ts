@@ -1,40 +1,85 @@
-import axios from 'axios'
-import {QueryClient,useQuery} from '@tanstack/react-query'
-import {create} from 'zustand'
-import {io} from 'socket.io-client'
-export const cache=new QueryClient({defaultOptions:{queries:{retry:false}}})
-export const session=create<{user?:{name:string,role:string},ready:boolean,error:string}>(()=>({ready:false,error:''}))
-const http=axios.create({baseURL:'/api/v1'})
-function accept(data:any){
-http.defaults.headers.common.Authorization='Bearer '+data.accessToken
-session.setState({user:data.user,ready:true,error:''})
+import axios from "axios";
+import { QueryClient, useQuery } from "@tanstack/react-query";
+import { create } from "zustand";
+import { io } from "socket.io-client";
+export const cache = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+export const session = create<{
+  user?: { name: string; role: string };
+  ready: boolean;
+  error: string;
+}>(() => ({ ready: false, error: "" }));
+const http = axios.create({ baseURL: "/api/v1" });
+function accept(data: any) {
+  http.defaults.headers.common.Authorization = "Bearer " + data.accessToken;
+  session.setState({ user: data.user, ready: true, error: "" });
 }
-let refreshing:Promise<void>|undefined
-export function refresh(){
-return refreshing??=http.post('/auth/refresh').then(r=>accept(r.data.data)).catch(()=>{session.setState({ready:true,user:undefined})}).finally(()=>refreshing=undefined)
+let refreshing: Promise<void> | undefined;
+export function refresh() {
+  return (refreshing ??= http
+    .post("/auth/refresh")
+    .then((r) => accept(r.data.data))
+    .catch(() => {
+      session.setState({ ready: true, user: undefined });
+    })
+    .finally(() => (refreshing = undefined)));
 }
-http.interceptors.response.use(r=>r,async e=>{
-if(e.response?.status===401&&!e.config.url.startsWith('/auth')&&!e.config.retried){
-await refresh()
-if(session.getState().user)return http({...e.config,retried:true,headers:{Authorization:http.defaults.headers.common.Authorization}})
+http.interceptors.response.use(
+  (r) => r,
+  async (e) => {
+    if (
+      e.response?.status === 401 &&
+      !e.config.url.startsWith("/auth") &&
+      !e.config.retried
+    ) {
+      await refresh();
+      if (session.getState().user)
+        return http({
+          ...e.config,
+          retried: true,
+          headers: {
+            Authorization: http.defaults.headers.common.Authorization,
+          },
+        });
+    }
+    throw e;
+  },
+);
+export function useData(path: string, interval = false) {
+  return useQuery({
+    queryKey: [path],
+    queryFn: async () => (await http.get(path)).data.data,
+    enabled: !!path,
+    refetchInterval: interval ? 2500 : false,
+  });
 }
-throw e
-})
-export function useData(path:string,interval=false){
-return useQuery({queryKey:[path],queryFn:async()=> (await http.get(path)).data.data,enabled:!!path,refetchInterval:interval?2500:false})
+export async function act(url: string, data = {}, method = "POST") {
+  try {
+    const res = await http.request({
+      url,
+      method,
+      data,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    if (res.data.data?.accessToken) accept(res.data.data);
+    session.setState({ error: "" });
+    await cache.invalidateQueries();
+    return true;
+  } catch (e: any) {
+    session.setState({
+      error: e.response?.data?.message || "Connection failed",
+    });
+    return false;
+  }
 }
-export async function act(url:string,data={},method='POST'){
-try{
-const res=await http.request({url,method,data,headers:{'Idempotency-Key':crypto.randomUUID()}})
-if(res.data.data?.accessToken)accept(res.data.data)
-session.setState({error:''});await cache.invalidateQueries();return true
-}catch(e:any){session.setState({error:e.response?.data?.message||'Connection failed'});return false}
-}
-const socket=io()
-socket.on('connect',()=>cache.invalidateQueries())
-const versions=new Map<string,number>()
-socket.on('match:updated',({matchId,version})=>{
-if((versions.get(matchId)??-1)>=version)return
-versions.set(matchId,version)
-cache.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith('/matches')})
-})
+const socket = io();
+socket.on("connect", () => cache.invalidateQueries());
+const versions = new Map<string, number>();
+socket.on("match:updated", ({ matchId, version }) => {
+  if ((versions.get(matchId) ?? -1) >= version) return;
+  versions.set(matchId, version);
+  cache.invalidateQueries({
+    predicate: (q) => String(q.queryKey[0]).startsWith("/matches"),
+  });
+});

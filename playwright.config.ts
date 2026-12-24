@@ -1,1 +1,1 @@
-export default {testDir:'tests/e2e',timeout:60000}
+export default { testDir: "tests/e2e", timeout: 60000 };

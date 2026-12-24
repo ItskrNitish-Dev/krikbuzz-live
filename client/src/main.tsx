@@ -1,37 +1,156 @@
-import React,{useState} from 'react'
-import {createRoot} from 'react-dom/client'
-import {BrowserRouter,Link,NavLink,useLocation,Navigate} from 'react-router-dom'
-import {QueryClientProvider} from '@tanstack/react-query'
-import {Moon,Sun,Radio} from 'lucide-react'
-import {act,session,cache,refresh,useData} from './api'
-import {Home,Card,News,Board} from './Home'
-import {Match} from './Match'
-import {Login,Fan,Chat} from './Accounts'
-import {Admin} from './Admin'
-import './style.css'
-void refresh()
-function App(){
-const {user,ready,error}=session(),loc=useLocation()
-const [,route,id,tab]=loc.pathname.split('/')
-const [theme,set]=useState(localStorage.theme||'light'),[search,find]=useState(''),[ai,show]=useState(false)
-const {data:matches,isError}=useData('/matches'),teams=useData('/teams').data
-const status=new URLSearchParams(loc.search).get('status')
-function page(){
-if(!ready||!matches)return isError?'Scores unavailable':'Loading…'
-if(!route)return <Home matches={matches}/>
-if(route==='matches')return id?<Match id={id} view={tab||'overview'}/>:<><nav>{['All','LIVE','UPCOMING','COMPLETED'].map(x=><Link key={x} to={x==='All'?'/matches':'/matches?status='+x}>{x}</Link>)}</nav><input type="search" placeholder="Find team or venue" value={search} onChange={e=>find(e.target.value)}/><div className="grid">{matches.filter((m:any)=>(!status||m.state.status===status)&&[m.home.name,m.away.name,m.venue].join(' ').toLowerCase().includes(search.toLowerCase())).map((m:any)=><Card key={m.id} m={m}/>)}</div></>
-if(route==='news')return <News id={id}/>
-if(route==='teams')return teams?.filter((t:any)=>!id||id===t.id).map((t:any)=><section key={t.id}><h2>{t.name}</h2>{t.xi.join(' · ')}</section>)
-if(['login','register'].includes(route))return <Login register={route==='register'}/>
-if(!user)return <Navigate to="/login" replace/>
-if(route==='leaderboard')return <Board/>
-if(route==='chat')return <Chat id={id} matches={matches}/>
-if(route==='fan')return <Fan page={id} matches={matches}/>
-if(route==='admin')return user.role==='ADMIN'?<Admin page={id} id={tab} matches={matches}/>:'403 · Administrator access required'
-return '404 · Page unavailable'
+import React, { useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  BrowserRouter,
+  Link,
+  NavLink,
+  useLocation,
+  Navigate,
+} from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Moon, Sun, Radio } from "lucide-react";
+import { act, session, cache, refresh, useData } from "./api";
+import { Home, Card, News, Board } from "./Home";
+import { Match } from "./Match";
+import { Login, Fan, Chat } from "./Accounts";
+import { Admin } from "./Admin";
+import "./style.css";
+void refresh();
+function App() {
+  const { user, ready, error } = session(),
+    loc = useLocation();
+  const [, route, id, tab] = loc.pathname.split("/");
+  const [theme, set] = useState(localStorage.theme || "light"),
+    [search, find] = useState(""),
+    [ai, show] = useState(false);
+  const { data: matches, isError } = useData("/matches"),
+    teams = useData("/teams").data;
+  const status = new URLSearchParams(loc.search).get("status");
+  function page() {
+    if (!ready || !matches) return isError ? "Scores unavailable" : "Loading…";
+    if (!route) return <Home matches={matches} />;
+    if (route === "matches")
+      return id ? (
+        <Match id={id} view={tab || "overview"} />
+      ) : (
+        <>
+          <nav>
+            {["All", "LIVE", "UPCOMING", "COMPLETED"].map((x) => (
+              <Link
+                key={x}
+                to={x === "All" ? "/matches" : "/matches?status=" + x}
+              >
+                {x}
+              </Link>
+            ))}
+          </nav>
+          <input
+            type="search"
+            placeholder="Find team or venue"
+            value={search}
+            onChange={(e) => find(e.target.value)}
+          />
+          <div className="grid">
+            {matches
+              .filter(
+                (m: any) =>
+                  (!status || m.state.status === status) &&
+                  [m.home.name, m.away.name, m.venue]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(search.toLowerCase()),
+              )
+              .map((m: any) => (
+                <Card key={m.id} m={m} />
+              ))}
+          </div>
+        </>
+      );
+    if (route === "news") return <News id={id} />;
+    if (route === "teams")
+      return teams
+        ?.filter((t: any) => !id || id === t.id)
+        .map((t: any) => (
+          <section key={t.id}>
+            <h2>{t.name}</h2>
+            {t.xi.join(" · ")}
+          </section>
+        ));
+    if (["login", "register"].includes(route))
+      return <Login register={route === "register"} />;
+    if (!user) return <Navigate to="/login" replace />;
+    if (route === "leaderboard") return <Board />;
+    if (route === "chat") return <Chat id={id} matches={matches} />;
+    if (route === "fan") return <Fan page={id} matches={matches} />;
+    if (route === "admin")
+      return user.role === "ADMIN" ? (
+        <Admin page={id} id={tab} matches={matches} />
+      ) : (
+        "403 · Administrator access required"
+      );
+    return "404 · Page unavailable";
+  }
+  return (
+    <div className={theme}>
+      <header>
+        <div>
+          <Link className="brand" to="/">
+            <Radio /> Krikbuzz Live
+          </Link>
+          <NavLink to="/">Home</NavLink>
+          <NavLink to="/matches">Matches</NavLink>
+          <NavLink to="/news">News</NavLink>
+          <span style={{ flex: 1 }} />
+          {user && (
+            <Link
+              to={user.role === "ADMIN" ? "/admin/dashboard" : "/fan/dashboard"}
+            >
+              {user.name} · {user.role}
+            </Link>
+          )}
+          <button
+            aria-label="Theme"
+            onClick={() =>
+              set((localStorage.theme = theme === "light" ? "dark" : "light"))
+            }
+          >
+            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+          </button>
+          {user ? (
+            <button
+              onClick={async () => {
+                if (await act("/auth/logout")) location.assign("/");
+              }}
+            >
+              Sign out
+            </button>
+          ) : (
+            <Link to="/login">Sign In</Link>
+          )}
+        </div>
+      </header>
+      <main>
+        <small>SIMULATED CRICKET · ALL SCORES ARE FICTIONAL</small>
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            <button onClick={() => session.setState({ error: "" })}>
+              Dismiss
+            </button>
+          </p>
+        )}
+        {page()}
+      </main>
+      <button className="ask" onClick={() => show(!ai)}>
+        {ai ? "AI unavailable · No provider configured ×" : "Ask AI"}
+      </button>
+    </div>
+  );
 }
-return <div className={theme}><header><div><Link className="brand" to="/"><Radio/> Krikbuzz Live</Link><NavLink to="/">Home</NavLink><NavLink to="/matches">Matches</NavLink><NavLink to="/news">News</NavLink><span style={{flex:1}}/>{user&&<Link to={user.role==='ADMIN'?'/admin/dashboard':'/fan/dashboard'}>{user.name} · {user.role}</Link>}<button aria-label="Theme" onClick={()=>set(localStorage.theme=theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button>{user?<button onClick={async()=>{if(await act('/auth/logout'))location.assign('/')}}>Sign out</button>:<Link to="/login">Sign In</Link>}</div></header><main><small>SIMULATED CRICKET · ALL SCORES ARE FICTIONAL</small>
-{error&&<p role="alert">{error} <button onClick={()=>session.setState({error:''})}>Dismiss</button></p>}{page()}</main>
-<button className="ask" onClick={()=>show(!ai)}>{ai?'AI unavailable · No provider configured ×':'Ask AI'}</button></div>
-}
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>)
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={cache}>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </QueryClientProvider>,
+);
