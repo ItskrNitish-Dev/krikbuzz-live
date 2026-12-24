@@ -1,0 +1,1 @@
+{"name":"krikbuzz","private":true,"type":"module","workspaces":["server","client","packages/contracts"],"scripts":{"test":"vitest run server","build":"tsc && vite build client","start":"tsx server/src/server.ts","seed":"tsx server/prisma/seed.ts","dev":"vite client","db":"prisma migrate deploy --schema server/prisma/schema.prisma"}}
