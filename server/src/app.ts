@@ -41,7 +41,16 @@ const limit = (max: number) =>
     handler: (_, r) => sendError(r, 429, "RATE_LIMITED"),
   });
 api.use(limit(600));
-api.use("/auth", limit(30));
+api.use(
+  [
+    "/auth/login",
+    "/auth/register",
+    "/auth/forgot-password",
+    "/auth/reset-password",
+  ],
+  limit(30),
+);
+api.use(["/auth/refresh", "/auth/logout"], limit(90));
 api.use("/ai", limit(10));
 const writes = limit(60);
 api.use(["/chat", "/admin", "/predictions"], (q, r, next) =>
