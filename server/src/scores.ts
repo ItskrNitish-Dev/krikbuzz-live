@@ -214,3 +214,67 @@ api.get(["/matches/:id", "/matches/:id/:view"], async (q, r) => {
     }),
   });
 });
+
+import { assistantRequest } from "../../packages/contracts";
+import { answer } from "./assistant";
+
+async function assistantSnapshot(id: string) {
+  const m = (await db.query(query + " where m.id=$1", [id])).rows[0];
+  check(m, 404, "NOT_FOUND");
+  const s = summarize(m);
+  const innings = s.innings.map((i) => ({
+    team: i.team === s.home.id ? s.home.name : s.away.name,
+    runs: i.runs,
+    wickets: i.wickets,
+    overs: i.overs,
+  }));
+  const deliveries = (
+    await db.query(
+      "select ball from deliveries where match=$1 and seq<=$2 order by seq desc limit 4000",
+      [id, m.version],
+    )
+  ).rows;
+  const scores = new Map<string, number>();
+  const recent: string[] = [];
+  let latestWicket;
+  for (const { ball: b } of deliveries) {
+    const team = s.innings[b.inning - 1].team === s.home.id ? s.home : s.away;
+    const name = team.xi[b.striker];
+    const key = b.inning + " · " + team.name + " · " + name;
+    scores.set(key, (scores.get(key) ?? 0) + b.bat);
+    const line =
+      "Innings " + b.inning + " " + b.label + " " + name + " " + b.code;
+    if (b.wicket && !latestWicket) latestWicket = line;
+    if (recent.length < 16) recent.unshift(line);
+  }
+  return {
+    teams: [s.home.name, s.away.name],
+    format: m.state.format,
+    status: m.state.status,
+    result: m.state.result,
+    innings,
+    target: s.target,
+    runsNeeded: s.need,
+    ballsLeft: s.left,
+    requiredRate: s.rrr,
+    currentRate: s.crr,
+    latestWicket,
+    recent,
+    leadingBattersByInnings:
+      deliveries.length < 4000
+        ? [...scores].sort((a, b) => b[1] - a[1]).slice(0, 5)
+        : undefined,
+  };
+}
+api.post("/ai/chat", async (q, r) => {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  check(key, 503, "AI_UNAVAILABLE");
+  const request = assistantRequest.parse(q.body);
+  const time = new Date().toISOString();
+  const snapshot = request.matchId
+    ? await assistantSnapshot(request.matchId)
+    : null;
+  const result = await answer(key, request, snapshot, time).catch(() => null);
+  check(result, 503, "AI_UNAVAILABLE");
+  send(r, result);
+});

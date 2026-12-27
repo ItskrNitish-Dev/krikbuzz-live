@@ -64,3 +64,9 @@ export const command = z.object({
     .union([z.literal(1), z.literal(2), z.literal(5), z.literal(10)])
     .optional(),
 });
+
+export const assistantRequest = z.strictObject({
+  message: z.string().trim().min(1).max(600),
+  matchId: z.uuid().optional(),
+  threadId: z.uuid().optional(),
+});

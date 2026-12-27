@@ -10,6 +10,7 @@ import "../server/src/scores";
 import "../server/src/simulation";
 import {
   credentials,
+  assistantRequest,
   command,
   team,
   fixture,
@@ -45,6 +46,7 @@ const variants: Record<string, string[]> = {
 };
 const version = command.pick({ expectedVersion: true });
 const bodies: Record<string, z.ZodType> = {
+  "/ai/chat": assistantRequest,
   "/auth/register": credentials.extend({ fullName: name }),
   "/auth/login": credentials,
   "/auth/forgot-password": credentials.pick({ email: true }),
@@ -196,7 +198,7 @@ for (const layer of api.stack as any[]) {
             : {}),
           responses: {
             ...(path === "/ai/chat"
-              ? { 503: ref("Error") }
+              ? { 200: ref("Success"), 503: ref("Error") }
               : empty
                 ? { 204: { description: "Deleted" } }
                 : { [create ? 201 : 200]: ref("Success") }),

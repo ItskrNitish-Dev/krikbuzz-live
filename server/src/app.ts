@@ -62,7 +62,6 @@ const writes = limit(60);
 api.use(["/chat", "/admin", "/predictions"], (q, r, next) =>
   q.method === "GET" ? next() : writes(q, r, next),
 );
-api.post("/ai/chat", (_, r) => sendError(r, 503, "AI_UNAVAILABLE"));
 api.use("/admin", (q, r, next) => {
   if (q.method !== "GET") {
     const action = q.method + " " + q.path.slice(0, 180);
