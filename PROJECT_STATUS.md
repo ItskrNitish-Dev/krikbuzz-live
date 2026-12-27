@@ -12,7 +12,7 @@ The development build supports end-to-end simulated cricket. The complete master
 |M6|authenticated room history, reports, moderation, mutes, applause, bookmarks, follows, favorites, inbox and read state|chat, account, socket and fan browser tests|per-room read markers, more reaction types, rich private event delivery|
 |M7|strict TypeScript, lint, migrations, generated OpenAPI inventory, REST, Socket.IO subscriptions, Vite and Compose|see testing.md|complete per-operation response schemas, all named socket events, accessibility audit, deployment and recovery testing|
 
-News supports draft creation, publication, unpublication and API edits. Basic analytics and admin activity are available. Ask AI uses the OpenAI Responses API when configured and reports unavailable otherwise. No mail or AI credentials are bundled. The visual implementation uses custom CSS, React and original SVG art. Full UI library parity, every specified interaction and pixel validation remain outstanding.
+News supports draft creation, publication, unpublication and API edits. Basic analytics and admin activity are available. Ask AI uses Gemini or the OpenAI Responses API when configured and reports unavailable otherwise. No mail or AI credentials are bundled. The visual implementation uses custom CSS, React and original SVG art. Full UI library parity, every specified interaction and pixel validation remain outstanding.
 
 ## Operational boundaries
 
