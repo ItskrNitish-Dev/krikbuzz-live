@@ -1,8 +1,7 @@
 FROM node:24-alpine AS server
 WORKDIR /srv
 COPY . .
-RUN --mount=type=secret,id=network_ca set -e; \
-    if [ -f /run/secrets/network_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/network_ca; fi; \
+RUN set -e; \
     npm ci --no-audit; \
     npx prisma generate --schema server/prisma/schema.prisma; \
     npm run build; \
