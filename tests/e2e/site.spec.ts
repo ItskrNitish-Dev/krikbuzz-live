@@ -216,3 +216,35 @@ test("admin starts a one-over match and a separate fan sees their prediction set
   await expect(fixture.getByText(/COMPLETED/)).toBeVisible({ timeout: 40000 });
   await fan.close();
 });
+
+test("Ask AI handles retry, minimize and clear on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  let count = 0;
+  await page.route("**/api/v1/ai/chat", (route) =>
+    route.fulfill(
+      ++count === 1
+        ? { status: 503, json: { code: "AI_UNAVAILABLE" } }
+        : {
+            json: {
+              data: {
+                answer: "Rate example",
+                contextAsOf: new Date().toISOString(),
+              },
+            },
+          },
+    ),
+  );
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Ask AI").click();
+  await button("How is required run rate calculated?").click();
+  await button("Retry").click();
+  await expect(page.getByText("Rate example")).toBeVisible();
+  await button("Minimize").click();
+  await button("Ask AI").click();
+  await expect(page.getByText("Rate example")).toBeVisible();
+  await button("Close and clear chat").click();
+  await button("Ask AI").click();
+  await expect(page.getByText("Rate example")).toHaveCount(0);
+});

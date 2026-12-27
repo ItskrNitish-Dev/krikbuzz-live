@@ -13,10 +13,9 @@ export function Assistant({ matchId }: { matchId?: string }) {
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   useEffect(() => () => controller.current?.abort(), []);
-  useEffect(
-    () => end.current?.scrollIntoView({ block: "nearest" }),
-    [messages, error, busy],
-  );
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [messages, error, busy]);
   async function ask(text: string, retry = false) {
     if (busy || !text.trim()) return;
     const request = new AbortController();

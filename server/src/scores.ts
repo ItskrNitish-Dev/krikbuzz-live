@@ -222,12 +222,14 @@ async function assistantSnapshot(id: string) {
   const m = (await db.query(query + " where m.id=$1", [id])).rows[0];
   check(m, 404, "NOT_FOUND");
   const s = summarize(m);
-  const innings = s.innings.map((i) => ({
-    team: i.team === s.home.id ? s.home.name : s.away.name,
-    runs: i.runs,
-    wickets: i.wickets,
-    overs: i.overs,
-  }));
+  const innings = s.innings.map(
+    (i: State["innings"][number] & { overs: string }) => ({
+      team: i.team === s.home.id ? s.home.name : s.away.name,
+      runs: i.runs,
+      wickets: i.wickets,
+      overs: i.overs,
+    }),
+  );
   const deliveries = (
     await db.query(
       "select ball from deliveries where match=$1 and seq<=$2 order by seq desc limit 4000",
