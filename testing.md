@@ -23,3 +23,7 @@ The Docker verification used an isolated Compose project, a host port override a
 - Browser cases cover all eight tabs, theme changes, navigation, fan and admin dashboards, two-session chat, settings, favorites, search and the admin console. The live case creates a shortened fixture, starts the worker, submits a fan pick, waits for the first innings to end, checks the fan inbox and completes the chase. Use the default 15-second window when reproducing this case.
 - Screenshots in docs/screenshots are viewport captures at widths 1440, 768 and 390. They are evidence of rendering, not an accessibility certification.
 - No exhaustive load, security, cross-browser, external provider or infrastructure recovery certification was performed. See PROJECT_STATUS.md for the release boundaries.
+
+## Hosting verification
+
+The hosted entry point ran against PostgreSQL with seed enabled. All six Playwright workflows passed with the compiled SPA served by the API. A separate local HTTPS test used distinct frontend and backend origins, a local API forwarding proxy and direct Socket.IO. Chromium registered a fan, validated the HttpOnly Secure cookie, reloaded the dashboard, opened /matches and received WebSocket frames. Socket closure during browser teardown produced proxy disconnect messages. The 12 server tests passed after the scheduling changes. Railway and Vercel configuration objects were checked against their published JSON schemas. Provider-side builds, billing, real DNS and public traffic have not been tested.
