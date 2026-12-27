@@ -9,3 +9,12 @@ test-results
 .env.*
 .vercel
 *.dump
+
+# Exclude verification and editor artifacts from the image
+docs/
+*.md
+.vscode/
+.idea/
+*.log
+*.pem
+*.key
