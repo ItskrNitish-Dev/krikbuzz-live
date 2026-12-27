@@ -23,3 +23,50 @@ test("Railway runs the API stage and includes the hosted startup script", () => 
   );
   expect(railway.deploy.healthcheckPath).toBe("/api/v1/health/ready");
 });
+
+import { resolveHosting, readEnvironment } from "./src/environment";
+const host = {
+  NODE_ENV: "production",
+  RAILWAY_PUBLIC_DOMAIN: "demo.up.railway.app",
+};
+test("Railway refreshes stale origins and serves the bundled UI", () => {
+  for (const vars of [
+    {},
+    { ORIGIN: "https://old.up.railway.app" },
+    { SERVE_CLIENT: "true", ORIGIN: "http://old.invalid/path" },
+  ])
+    expect(resolveHosting({ ...host, ...vars })).toEqual({
+      ORIGIN: "https://demo.up.railway.app",
+      SERVE_CLIENT: "true",
+    });
+});
+test("split and custom hosts use canonical HTTPS origins", () => {
+  expect(
+    resolveHosting({
+      ...host,
+      SERVE_CLIENT: "false",
+      ORIGIN: "https://ui.vercel.app/",
+    }),
+  ).toEqual({ ORIGIN: "https://ui.vercel.app", SERVE_CLIENT: "false" });
+  expect(resolveHosting({ ...host, PUBLIC_ORIGIN: "example.org" }).ORIGIN).toBe(
+    "https://example.org",
+  );
+  expect(resolveHosting({ ORIGIN: "http://localhost:5173" }).ORIGIN).toBe(
+    "http://localhost:5173",
+  );
+});
+test("invalid deployment values are rejected without echoing credentials", () => {
+  for (const ORIGIN of [
+    "https://secret@example.org",
+    "http://example.org",
+    "https://example.org/path",
+  ])
+    expect(() =>
+      resolveHosting({ ...host, SERVE_CLIENT: "false", ORIGIN }),
+    ).toThrow(
+      /^Invalid ORIGIN\. Use one HTTPS origin without a path or credentials\.$/,
+    );
+  expect(() =>
+    readEnvironment({ ...host, JWT_SECRET: "private", DATABASE_URL: "bad" }),
+  ).toThrow(/DATABASE_URL, JWT_SECRET\./);
+});
