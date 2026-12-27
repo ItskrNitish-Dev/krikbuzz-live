@@ -2,7 +2,7 @@ FROM node:24-alpine AS server
 WORKDIR /srv
 COPY . .
 RUN set -e; \
-    npm ci --no-audit; \
+    npm ci --include=dev --no-audit; \
     npx prisma generate --schema server/prisma/schema.prisma; \
     npm run build; \
     npm prune --omit=dev --no-audit; \
