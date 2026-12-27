@@ -34,7 +34,7 @@ Start with the working Railway deployment. Keep the Railway domain and PostgreSQ
 
 Check [Railway pricing](https://railway.com/pricing) and [Vercel Hobby eligibility](https://vercel.com/docs/plans/hobby) before launch. Treat free credits as a budget. The application and database both use resources. Active simulations and connected fans can keep services awake. Monitor usage and volume size. Do not enable paid upgrades for a zero-spend demo.
 
-The worker sleeps when there are no scheduled jobs or pending events. An admin command wakes it after commit. Startup checks durable work again. If the host sleeps, live play can pause until it wakes. A trial or free deployment does not guarantee continuous scoring. Back up PostgreSQL before upgrading. See PROJECT_STATUS.md for development release limits, including unavailable external email and AI.
+The worker sleeps when there are no scheduled jobs or pending events. An admin command wakes it after commit. Startup checks durable work again. If the host sleeps, live play can pause until it wakes. A trial or free deployment does not guarantee continuous scoring. Back up PostgreSQL before upgrading. See PROJECT_STATUS.md for development release limits, including unavailable external email.
 
 ## Recovering a failed Railway build
 
@@ -43,3 +43,9 @@ If the build log rejects a secret mount such as `network_ca`, verify that the se
 If the image builds but startup fails, check the deploy logs separately. The app requires DATABASE_URL, JWT_SECRET and a public domain or an explicit HTTPS ORIGIN. The startup command applies the database migrations before listening on Railway's PORT. Check the public readiness path `/api/v1/health/ready` after startup.
 
 For combined hosting, set SERVE_CLIENT=true to use the current RAILWAY_PUBLIC_DOMAIN even if an old ORIGIN remains. PUBLIC_ORIGIN overrides domain selection for a custom hostname. Before migrations the startup log prints the resolved frontend origin and whether the server serves the client. Check both values after moving the service to another project. An invalid variable stops startup before migrations.
+
+## Ask AI
+
+In the Railway server service, add OPENAI_API_KEY as a private runtime variable and redeploy. OPENAI_MODEL defaults to gpt-4.1-mini. Use an API project with access to the chosen model and monitor spend. The endpoint is public and allows ten requests per IP per minute. Set a project budget alert. Never use a VITE_ prefix for the key.
+
+Open a simulated match and ask about the current score. Compare the response timestamp with the scorecard. The server sends the question, up to three previous exchanges and a limited public match snapshot to OpenAI with store disabled. Threads are held in process memory, expire after 15 minutes of inactivity and can reset on restart. Missing credentials, timeouts or rejected provider requests produce AI_UNAVAILABLE. Remove OPENAI_API_KEY and redeploy to disable calls.
