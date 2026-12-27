@@ -35,3 +35,9 @@ Start with the working Railway deployment. Keep the Railway domain and PostgreSQ
 Check [Railway pricing](https://railway.com/pricing) and [Vercel Hobby eligibility](https://vercel.com/docs/plans/hobby) before launch. Treat free credits as a budget. The application and database both use resources. Active simulations and connected fans can keep services awake. Monitor usage and volume size. Do not enable paid upgrades for a zero-spend demo.
 
 The worker sleeps when there are no scheduled jobs or pending events. An admin command wakes it after commit. Startup checks durable work again. If the host sleeps, live play can pause until it wakes. A trial or free deployment does not guarantee continuous scoring. Back up PostgreSQL before upgrading. See PROJECT_STATUS.md for development release limits, including unavailable external email and AI.
+
+## Recovering a failed Railway build
+
+If the build log rejects a secret mount such as `network_ca`, verify that the service is building the latest commit of `main` from the repository root. The hosted Dockerfile uses no build mounts and needs no CA variable. For a connected GitHub service, deploy the latest commit. Retrying an older failed deployment can reuse its original source. For an archive upload, use a fresh export of the current branch with Dockerfile and railway.json at the archive root.
+
+If the image builds but startup fails, check the deploy logs separately. The app requires DATABASE_URL, JWT_SECRET and a public domain or an explicit HTTPS ORIGIN. The startup command applies the database migrations before listening on Railway's PORT. Check the public readiness path `/api/v1/health/ready` after startup.
