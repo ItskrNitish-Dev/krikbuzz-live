@@ -1,3 +1,4 @@
+import { Assistant } from "./Assistant";
 import { Directory, Recovery } from "./Personal";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -23,8 +24,7 @@ function App() {
     loc = useLocation();
   const [, route, id, tab] = loc.pathname.split("/");
   const [theme, set] = useState(localStorage.theme || "light"),
-    [search, find] = useState(""),
-    [ai, show] = useState(false);
+    [search, find] = useState("");
   const { data: matches, isError } = useData("/matches"),
     results = useData(
       route === "search" && search.trim()
@@ -223,9 +223,12 @@ function App() {
         )}
         {page()}
       </main>
-      <button className="ask" onClick={() => show(!ai)}>
-        {ai ? "AI unavailable · No provider configured ×" : "Ask AI"}
-      </button>
+      {route !== "admin" && (
+        <Assistant
+          key={route === "matches" ? id : "general"}
+          matchId={route === "matches" ? id : undefined}
+        />
+      )}
     </div>
   );
 }

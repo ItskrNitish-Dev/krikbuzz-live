@@ -1,0 +1,94 @@
+button.ask,
+.aiBar,
+.assistant form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+button.ask,
+.aiBar,
+.assistant form button {
+  background: #06543e;
+  color: white;
+}
+button.ask {
+  z-index: 10;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+}
+.assistant {
+  margin: auto 18px 18px auto;
+  width: min(408px, 96vw);
+  height: min(570px, 94dvh);
+  max-height: 96dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 18px 56px #0014;
+  background: var(--panel);
+  color: var(--text);
+}
+.assistant[open] {
+  display: flex;
+  flex-direction: column;
+}
+.assistant::backdrop {
+  background: #082c3526;
+}
+.aiBar,
+.assistant form {
+  padding: 14px;
+}
+.aiBar div,
+.assistant input {
+  flex: 1;
+  min-width: 0;
+}
+.aiBar button {
+  background: transparent;
+  color: white;
+  padding: 6px;
+}
+.assistant section {
+  overflow: auto;
+  flex: 1;
+  padding: 0 16px;
+}
+.assistant small {
+  display: block;
+  font-size: 12px;
+}
+.assistant > small {
+  padding: 0 14px;
+}
+.assistant section button {
+  display: block;
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--green);
+  color: var(--green);
+  margin: 7px 0;
+}
+.assistant p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant .question {
+  background: #075e48;
+  color: white;
+  border-radius: 14px 14px 0 14px;
+  padding: 10px 14px;
+  margin-left: 24px;
+}
+.reply small {
+  opacity: 0.8;
+  margin-top: 6px;
+}
+@media (max-width: 600px) {
+  button.ask {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .assistant {
+    margin: auto;
+    height: 94dvh;
+  }
+}
