@@ -1,20 +1,10 @@
-import { resolveHosting } from "./environment";
+import { readEnvironment } from "./environment";
 import { EventEmitter } from "node:events";
 export const jobEvents = new EventEmitter();
 import "dotenv/config";
 import { Pool, type PoolClient } from "pg";
-import { z } from "zod";
-export const env = z
-  .object({
-    DATABASE_URL: z.string().url(),
-    JWT_SECRET: z.string().min(32),
-    ORIGIN: z.string(),
-    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
-    SERVE_CLIENT: z.enum(["true", "false"]).default("false"),
-    WINDOW_SECONDS: z.coerce.number().int().min(5).default(15),
-    PORT: z.coerce.number().default(3000),
-  })
-  .parse({ ...process.env, ...resolveHosting(process.env) });
+
+export const env = readEnvironment(process.env);
 export const db = new Pool({ connectionString: env.DATABASE_URL });
 export async function transaction<T>(run: (c: PoolClient) => Promise<T>) {
   const c = await db.connect();

@@ -38,3 +38,26 @@ export function resolveHosting(vars: NodeJS.ProcessEnv) {
     SERVE_CLIENT: serve || (combined ? "true" : "false"),
   };
 }
+
+import { z } from "zod";
+const schema = z.object({
+  DATABASE_URL: z.string().url(),
+  JWT_SECRET: z.string().min(32),
+  ORIGIN: z.string(),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
+  SERVE_CLIENT: z.enum(["true", "false"]).default("false"),
+  WINDOW_SECONDS: z.coerce.number().int().min(5).default(15),
+  PORT: z.coerce.number().default(3000),
+});
+export function readEnvironment(vars: NodeJS.ProcessEnv) {
+  const result = schema.safeParse({ ...vars, ...resolveHosting(vars) });
+  if (!result.success) {
+    const fields = result.error.issues.map((issue) => issue.path.join("."));
+    throw Error(
+      "Invalid deployment variables: " +
+        fields.join(", ") +
+        ". Check their values in the app service.",
+    );
+  }
+  return result.data;
+}
