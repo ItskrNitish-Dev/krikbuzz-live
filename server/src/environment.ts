@@ -27,7 +27,10 @@ export function resolveHosting(vars: NodeJS.ProcessEnv) {
   const serve = vars.SERVE_CLIENT?.trim().toLowerCase();
   const custom = vars.PUBLIC_ORIGIN?.trim();
   const combined =
-    serve === "true" || (!configured && serve !== "false" && !!railway);
+    serve === "true" ||
+    ((!configured || /\.up\.railway\.app(\/|$)/i.test(configured)) &&
+      serve !== "false" &&
+      !!railway);
   const origin = custom || (combined && railway ? railway : configured);
   if (!origin)
     throw new Error(
