@@ -30,7 +30,7 @@ export function Assistant({ matchId }: { matchId?: string }) {
       const { data } = await axios.post(
         "/api/v1/ai/chat",
         { message: text, matchId, threadId },
-        { signal: request.signal, timeout: 24000 },
+        { signal: request.signal, timeout: 55000 },
       );
       if (request.signal.aborted) return;
       thread(data.data.threadId);
@@ -122,7 +122,7 @@ export function Assistant({ matchId }: { matchId?: string }) {
           <div ref={end} />
         </section>
         <small>
-          Questions go to OpenAI. Check answers against the scorecard.
+          Questions go to an AI provider. Check answers against the scorecard.
         </small>
         <form
           onSubmit={(e) => {
