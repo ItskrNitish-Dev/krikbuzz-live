@@ -269,14 +269,21 @@ async function assistantSnapshot(id: string) {
   };
 }
 api.post("/ai/chat", async (q, r) => {
-  const key = process.env.OPENAI_API_KEY?.trim();
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const key = geminiKey || process.env.OPENAI_API_KEY?.trim();
   check(key, 503, "AI_UNAVAILABLE");
   const request = assistantRequest.parse(q.body);
   const time = new Date().toISOString();
   const snapshot = request.matchId
     ? await assistantSnapshot(request.matchId)
     : null;
-  const result = await answer(key, request, snapshot, time).catch(() => null);
+  const result = await answer(
+    key,
+    request,
+    snapshot,
+    time,
+    geminiKey ? "gemini" : "openai",
+  ).catch(() => null);
   check(result, 503, "AI_UNAVAILABLE");
   send(r, result);
 });
